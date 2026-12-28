@@ -1,0 +1,7 @@
+g16/
+lean/.lake/
+target/
+/tmp/
+.DS_Store
+*.log
+*.json.tmp
