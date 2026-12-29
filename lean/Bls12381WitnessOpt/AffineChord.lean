@@ -139,4 +139,63 @@ theorem curve_scaling_chord_slope (x1 y1 x2 y2 lam s : Int)
     _ = (s * s * s) * (lam * (x2 - x1)) := by
           simp only [Int.mul_assoc]
 
+/-- `s^2 * a.x ≡ ±1 (mod p)` (`p > 2`) soundly forces both `a.x ≢ 0` and `s ≢ 0 (mod p)`. -/
+theorem sqrt_inv_scaling_nonzero (s ax p : Nat) (hp : 2 < p)
+    (h : (s * s * ax) % p = 1 ∨ (s * s * ax) % p = p - 1) :
+    ax % p ≠ 0 ∧ s % p ≠ 0 := by
+  constructor
+  · intro hax
+    have hz : (s * s * ax) % p = 0 := by
+      rw [Nat.mul_mod, hax, Nat.mul_zero, Nat.zero_mod]
+    rw [hz] at h
+    omega
+  · intro hs
+    have hz : (s * s * ax) % p = 0 := by
+      rw [Nat.mul_mod, Nat.mul_mod s s, hs, Nat.zero_mul, Nat.zero_mod,
+          Nat.zero_mul, Nat.zero_mod]
+    rw [hz] at h
+    omega
+
+/-- Exact product identity for `L1_scaled(A) * L3'(C)` in `Fq6[w]/(w^2 - v)` with `v^3 = xi`:
+    the `w` constant term `s0` vanishes identically (`0`), reducing `L1 * L3'` to 3 `Fq2` muls! -/
+theorem scaled_l1_l3_product_s0_zero (c0 s1 ga b0 b1 v w xi : Int)
+    (hw : w * w = v) (hv3 : v * v * v = xi) :
+    (c0 + s1 * v + ga * v * w) * (b0 + b1 * v + v * w) =
+      (c0 * b0 + ga * xi) + (c0 * b1 + s1 * b0) * v + (s1 * b1) * (v * v) +
+        ((c0 + ga * b0) * v + (s1 + ga * b1) * (v * v)) * w := by
+  have hvv : (ga * v * w) * (v * w) = ga * xi := by
+    calc (ga * v * w) * (v * w)
+        = ga * (v * v * (w * w)) := by
+            simp only [Int.mul_assoc, Int.mul_left_comm w v]
+      _ = ga * (v * v * v) := by rw [hw]
+      _ = ga * xi := by rw [hv3]
+  have hterm1 : (c0 + s1 * v) * (b0 + b1 * v) =
+      c0 * b0 + (c0 * b1 + s1 * b0) * v + s1 * b1 * (v * v) := by
+    have h1 : s1 * v * b0 = s1 * b0 * v := by
+      rw [Int.mul_assoc s1 v b0, Int.mul_comm v b0, ← Int.mul_assoc]
+    have h2 : c0 * (b1 * v) = c0 * b1 * v := (Int.mul_assoc _ _ _).symm
+    have h3 : s1 * v * (b1 * v) = s1 * b1 * (v * v) := by
+      simp only [Int.mul_assoc, Int.mul_left_comm v b1]
+    simp only [Int.add_mul, Int.mul_add, h1, h2, h3]
+    omega
+  have hterm2 : (c0 + s1 * v) * (v * w) + (ga * v * w) * (b0 + b1 * v) =
+      ((c0 + ga * b0) * v + (s1 + ga * b1) * (v * v)) * w := by
+    have a1 : c0 * (v * w) = c0 * v * w := (Int.mul_assoc _ _ _).symm
+    have a2 : s1 * v * (v * w) = s1 * (v * v) * w := by simp only [Int.mul_assoc]
+    have a3 : ga * v * w * b0 = ga * b0 * v * w := by
+      simp only [Int.mul_assoc]
+      rw [Int.mul_comm w b0, Int.mul_left_comm v b0]
+    have a4 : ga * v * w * (b1 * v) = ga * b1 * (v * v) * w := by
+      simp only [Int.mul_assoc, Int.mul_left_comm w b1, Int.mul_left_comm v b1]
+      rw [Int.mul_comm w v]
+    simp only [Int.add_mul, Int.mul_add, a1, a2, a3, a4]
+    omega
+  calc (c0 + s1 * v + ga * v * w) * (b0 + b1 * v + v * w)
+      = (c0 + s1 * v) * (b0 + b1 * v) + (ga * v * w) * (v * w) +
+          ((c0 + s1 * v) * (v * w) + (ga * v * w) * (b0 + b1 * v)) := by
+            simp only [Int.add_mul, Int.mul_add]; omega
+    _ = (c0 * b0 + ga * xi) + (c0 * b1 + s1 * b0) * v + (s1 * b1) * (v * v) +
+          ((c0 + ga * b0) * v + (s1 + ga * b1) * (v * v)) * w := by
+            rw [hterm1, hvv, hterm2]; omega
+
 end Bls12381WitnessOpt.AffineChord

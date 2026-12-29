@@ -62,3 +62,25 @@ Every mathematically disproved or empirically rejected optimization is recorded 
 ### 10. `w = 8` vs `w = 10` Odd-Multiple Table for `L_23`
 - Initial M3 used `w = 8` (`128` entries, `~38` non-zero NAF digits/coord, `bls12-381-sp1-witness = 650,758,379` ANDs — `758K` above the `650M` target).
 - Upgrading to `w = 10` (`512` entries, `~31` digits/coord, combined with `Fq2::mul_unreduced`, lazy 12-reduce `mul_line_l1_by_l23`, and `g2_add_distinct_witnessed_with_x2`) pushed total ANDs to **`645,531,965`** (`-5.23M` ANDs) and Tate-kernel to **`598,914,237`** (`-5.23M` ANDs) with modest scratch growth (`4.49M -> 4.81M` slots, still `< 0.12%` of runner limit). Pushing beyond `w = 10` (`w = 11`: `1,024` entries × `7` tables × `392` bits) has rapidly diminishing NAF-digit savings against table build cost and scratch footprint.
+
+## Push-Down Round Dead Ends (`645.5M -> 567.2M`)
+
+### 11. 1-Heap `BitHeap::mod2n(2 * len)` Karatsuba Combine
+- **Idea:** Combine Karatsuba subproducts `(p0, p1, p2)` inside a single `BitHeap::mod2n(2 * len)` instead of separate add/sub passes.
+- **Measured:** `+895` ANDs **worse** on `fq-mul` (`99,760 → 100,655`), `+1,258` ANDs **worse** on `fq-square` (`66,759 → 68,017`), and broke `karatsuba_square_policy` at `len = 21` (`426` vs `420`). Reverted cleanly.
+
+### 12. Toom-5 for `square` (`TOOM5_SQ_THRESHOLD = 300`)
+- **Idea:** Reuse Palindromic Power-of-2 Toom-5 (`{0, ∞, ±1, ±2, ±1/2, +4}`) for both `mul` and `square`.
+- **Measured:** `mul` **won** (`fq-mul`: `99,760 → 99,572`, `-188` ANDs, `-5,841` XORs, `-65` scratch; `fq12-mul`: `-3,632` ANDs), whereas `square` **lost** (`fq-square`: `66,759 → 67,191`, `+432` ANDs; `fq12-square`: `2,021,069 → 2,023,756`, `+2,687` ANDs). Kept `TOOM5_MUL_THRESHOLD = 300` and disabled `TOOM5_SQ_THRESHOLD = 9999`.
+
+### 13. Pure RNS-NTT `Fq12::mul` & Witnessed `(C, Q)` over RNS
+- **Idea:** Evaluate `Fq12::mul` via RNS-NTT over sparse primes (`b = 24..128` bits) splitting `w^12 - 2w^6 + 2`, or witness `(C, Q)` over RNS to avoid CRT reconstruction.
+- **Modeled:** Best pure RNS-NTT (`b = 48`, `17` primes) cost `3.13M` mul / `2.18M` sq — **worse** than our `exact_z.rs` (`2.91M` / `2.02M`) due to `S1` input reduction (`350K × 2`) + `S5` CRT reconstruction (`745K`). Witnessing `(C, Q)` over RNS was slower (`3.34M`) and added `175 KB` of witness bits.
+
+### 14. 3-Way `f * L1 * L23` Single-Shot Evaluation
+- **Idea:** Evaluate all three polynomials together and perform 1 single interpolation instead of `(L1 * L23)` then `f * L123`.
+- **Why rejected:** Degree `11 + 8 + 11 = 30` requires `2 × 31 = 62` pointwise products (`> 21 + 23 = 44`), strictly worse than staging `L1 * L23` (or `L1_scaled * L3'` at 6 `3p`-Monts) before `f * L13`.
+
+### 15. Permuting `WS` Interpolation Nodes in `exact_z.rs`
+- **Idea:** Reorder `WS = [(32,1), (68,1), (257,1), (388,9), (1312,9), (337,9)]` to reduce Newton divided-difference divider weights.
+- **Why rejected:** Exhaustive search over all `720` permutations confirmed the existing order is already globally optimal (`59/75/95` ANDs/bit).

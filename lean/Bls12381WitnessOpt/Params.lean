@@ -306,4 +306,80 @@ theorem bezout_p7_plus_x_E :
     K_NE * LAMBDA_NE = 1 + T_NE * EXP_E := by
   decide
 
+/-- Exact inverse `E_INV_R = E^(-1) mod r` (used to pull `e(alpha, beta)` and `e(L, gamma)` out of the Miller loop). -/
+def E_INV_R : Nat :=
+  0x36e5e6c602f0f275f8cf6397d8ec4d61834d32c2b704dbc8404c17db784326b1
+
+/-- Exact quotient `Q_E_INV_R = (E_INV_R * E - 1) / r`. -/
+def Q_E_INV_R : Nat :=
+  0x16337fbd81bb795a01d8ef83f03b3d02a932b5621e5fd2651da252601097226b42d6583edb015ea043205f49e5be67c4d5049d190940467dd6786b831ce51a6b8f17d34834381e9c166231dd7b5e032abb6437821f8ddd0dc1dcb4a60805c55172e232dc5d6f41f59cc8e1f9c46a50fa54c376e7b98ad18524b44f6f1204ff5ab4059016f7f0b5cbd576f2254b2e044da2bf025049657416c320b5e64f75c5173b7a3e1ad1a189335b3ca626f7a5c0faf55c7dd4357d588f9fa2ad8a8000825e1f5d2e05bbad676dea83aa2d27d5ba9a38456740b4469ce3187b03cc97a1062af85c0ad39ca2eade0730d2de284f05237b1a3dbd58f29803b734eb04f0bb5e5ab923d7561b59d6d265ba21fe10a1a89de0091055bcb5b0ffaee6128ac684061afd5759ab1fc1be0bd786b53d24c057c6a779fb43b802a9d7d1c935798689ce1712e0daec193419112b6452bed5245cfe7d474d2ecd480b515d3ec904b8d4d4901f9c025378ca0c4f0d0b5d2419dce7ac5dff4d7ed62798e4c81a91c943ea6e5ef5926c69ed02931d54bc2ea18d74161dd9db169b73bdf4e781f96bcce5b4fdadc1570aae2b844bd7fbc8fb3fbad836e388360feac6f1c72291632c14b35c7a5f16d474c82cab291009f02f4847a2522192045673f68d85ecc9ad8fd59e6a662e2e23717da01f0d22e64a7647712b1248ffbe4593d9415320edfcfbac9653d7c8d2a571d3949e8d682e4d5ec78e269859b5b5af59d15dd348946500f
+
+/-- Explicit Bézout certificate proving `E_INV_R * E ≡ 1 (mod r)`. -/
+theorem e_inv_r_spec :
+    E_INV_R * EXP_E = 1 + Q_E_INV_R * BLS_R := by
+  decide
+
+/-- Exact inverse `THREE_E_INV_R = (3 * E)^(-1) mod r` (matching `ark_bls12_381::final_exponentiation`). -/
+def THREE_E_INV_R : Nat :=
+  0x124ca24200fafb7ca84521329da419cb2bc46640e7ac4942c0195d492816623b
+
+/-- Explicit Bézout certificate proving `THREE_E_INV_R * (3 * E) ≡ 1 (mod r)`. -/
+theorem three_e_inv_r_spec :
+    THREE_E_INV_R * (3 * EXP_E) = 1 + Q_E_INV_R * BLS_R := by
+  decide
+
+/-- Algebraic proof that `(p^6 - 1) ∣ E` (justifying torus `T_2(Fq6)` denominator cancellation). -/
+theorem p6_sub_1_div_E : (BLS_P ^ 6 - 1) ∣ EXP_E := by
+  have hle : BLS_U ≤ BLS_P := by decide
+  have hadd_mod : (BLS_P + BLS_U) % BLS_R = 0 := by
+    rw [bls_p_add_u_eq_h1_r, Nat.mul_mod_left]
+  have hpu : (BLS_P ^ 2 - BLS_U ^ 2) % BLS_R = 0 := by
+    have hfac : BLS_P ^ 2 - BLS_U ^ 2 = (BLS_P + BLS_U) * (BLS_P - BLS_U) := by
+      have h1 : BLS_P * (BLS_P - BLS_U) + BLS_P * BLS_U = BLS_P * BLS_P := by
+        rw [← Nat.mul_add, Nat.sub_add_cancel hle]
+      have h2 : BLS_U * (BLS_P - BLS_U) + BLS_U * BLS_U = BLS_U * BLS_P := by
+        rw [← Nat.mul_add, Nat.sub_add_cancel hle]
+      have h3 : BLS_P * BLS_U = BLS_U * BLS_P := Nat.mul_comm _ _
+      simp only [Nat.pow_succ, Nat.pow_zero, Nat.one_mul, Nat.add_mul]
+      omega
+    rw [hfac, Nat.mul_mod, hadd_mod, Nat.zero_mul, Nat.zero_mod]
+  have hp2_mod : BLS_P ^ 2 % BLS_R = BLS_U ^ 2 % BLS_R := by
+    have hle2 : BLS_U ^ 2 ≤ BLS_P ^ 2 := Nat.pow_le_pow_left hle 2
+    have heq : BLS_P ^ 2 = (BLS_P ^ 2 - BLS_U ^ 2) + BLS_U ^ 2 := by omega
+    rw [heq, Nat.add_mod, hpu, Nat.zero_add, Nat.mod_mod]
+  have hp6_mod : BLS_P ^ 6 % BLS_R = BLS_U ^ 6 % BLS_R := by
+    have hp : BLS_P ^ 6 = (BLS_P ^ 2) ^ 3 := by rw [← Nat.pow_mul]
+    have hu : BLS_U ^ 6 = (BLS_U ^ 2) ^ 3 := by rw [← Nat.pow_mul]
+    rw [hp, hu, Nat.pow_mod, hp2_mod, ← Nat.pow_mod]
+  have hp6_add_mod : (BLS_P ^ 6 + 1) % BLS_R = 0 := by
+    rw [Nat.add_mod, hp6_mod, ← Nat.add_mod, u6_add_one_mod_r]
+  obtain ⟨q, hq⟩ := Nat.dvd_of_mod_eq_zero hp6_add_mod
+  have hpos6 : 1 ≤ BLS_P ^ 6 := Nat.one_le_pow 6 BLS_P bls_p_pos
+  have hsplit : BLS_P ^ 12 - 1 = (BLS_P ^ 6 - 1) * (BLS_P ^ 6 + 1) := by
+    have hsq : BLS_P ^ 12 = BLS_P ^ 6 * BLS_P ^ 6 := by rw [← Nat.pow_add]
+    have h1 : (BLS_P ^ 6 - 1) * BLS_P ^ 6 + BLS_P ^ 6 = BLS_P ^ 6 * BLS_P ^ 6 := by
+      rw [Nat.mul_comm (BLS_P ^ 6 - 1)]
+      calc BLS_P ^ 6 * (BLS_P ^ 6 - 1) + BLS_P ^ 6
+          = BLS_P ^ 6 * (BLS_P ^ 6 - 1) + BLS_P ^ 6 * 1 := by rw [Nat.mul_one]
+        _ = BLS_P ^ 6 * ((BLS_P ^ 6 - 1) + 1) := (Nat.mul_add _ _ _).symm
+        _ = BLS_P ^ 6 * BLS_P ^ 6 := by rw [Nat.sub_add_cancel hpos6]
+    rw [hsq, Nat.mul_add (BLS_P ^ 6 - 1) (BLS_P ^ 6) 1, Nat.mul_one]
+    omega
+  refine ⟨q, ?_⟩
+  apply Nat.eq_of_mul_eq_mul_left bls_r_pos
+  calc BLS_R * EXP_E
+      = BLS_P ^ 12 - 1 := bls_r_div_p12_sub_1
+    _ = (BLS_P ^ 6 - 1) * (BLS_P ^ 6 + 1) := hsplit
+    _ = (BLS_P ^ 6 - 1) * (BLS_R * q) := by rw [hq]
+    _ = BLS_R * ((BLS_P ^ 6 - 1) * q) := by
+          rw [← Nat.mul_assoc, Nat.mul_comm (BLS_P ^ 6 - 1) BLS_R, Nat.mul_assoc]
+
+/-- The G1 cofactor `h1 = (x - 1)^2 / 3` is odd, so `#E(Fp)` is odd (no 2-torsion points!). -/
+theorem bls_h1_odd : BLS_H1 % 2 = 1 := by
+  decide
+
+/-- `p ≡ 3 (mod 4)`, so for every nonzero `x ∈ Fq*`, exactly one of `+x^(-1)` or `-x^(-1)` is a square. -/
+theorem bls_p_mod_4 : BLS_P % 4 = 3 := by
+  decide
+
 end Bls12381WitnessOpt.Params

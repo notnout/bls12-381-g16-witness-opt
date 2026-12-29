@@ -32,6 +32,11 @@ run_cmd Toolkit.AxiomAudit.assertConstructiveAxioms [
   ``Bls12381WitnessOpt.Params.bezout_3_r,
   ``Bls12381WitnessOpt.Params.bezout_m1_r,
   ``Bls12381WitnessOpt.Params.bezout_p7_plus_x_E,
+  ``Bls12381WitnessOpt.Params.e_inv_r_spec,
+  ``Bls12381WitnessOpt.Params.three_e_inv_r_spec,
+  ``Bls12381WitnessOpt.Params.p6_sub_1_div_E,
+  ``Bls12381WitnessOpt.Params.bls_h1_odd,
+  ``Bls12381WitnessOpt.Params.bls_p_mod_4,
   -- Montgomery3p
   ``Bls12381WitnessOpt.Montgomery3p.mont3p_congruence,
   ``Bls12381WitnessOpt.Montgomery3p.mont3p_range_bound,
@@ -67,6 +72,8 @@ run_cmd Toolkit.AxiomAudit.assertConstructiveAxioms [
   ``Bls12381WitnessOpt.AffineChord.complete_affine_add_exceptional_slope_independent,
   ``Bls12381WitnessOpt.AffineChord.curve_scaling_iso_sound,
   ``Bls12381WitnessOpt.AffineChord.curve_scaling_chord_slope,
+  ``Bls12381WitnessOpt.AffineChord.sqrt_inv_scaling_nonzero,
+  ``Bls12381WitnessOpt.AffineChord.scaled_l1_l3_product_s0_zero,
   -- SubgroupSoundness
   ``Bls12381WitnessOpt.SubgroupSoundness.canonical_range_sound,
   ``Bls12381WitnessOpt.SubgroupSoundness.g1_witness_root_sound,
@@ -81,5 +88,10 @@ run_cmd Toolkit.AxiomAudit.assertConstructiveAxioms [
   ``Bls12381WitnessOpt.NovakovicEagen.ne_bls12_381_completeness,
   ``Bls12381WitnessOpt.NovakovicEagen.ne_bls12_381_groth16_equivalence,
   ``Bls12381WitnessOpt.NovakovicEagen.ne_zero_c_forgery_blocked,
-  ``Bls12381WitnessOpt.NovakovicEagen.line_rescaling_invariance
+  ``Bls12381WitnessOpt.NovakovicEagen.line_rescaling_invariance,
+  ``Bls12381WitnessOpt.NovakovicEagen.gt_decoupling_e_power,
+  ``Bls12381WitnessOpt.NovakovicEagen.gt_decoupling_3e_power,
+  ``Bls12381WitnessOpt.NovakovicEagen.torus_t2_factor_invariance,
+  ``Bls12381WitnessOpt.NovakovicEagen.torus_t2_step_sound,
+  ``Bls12381WitnessOpt.NovakovicEagen.symmetric_signed_window_exact
 ]

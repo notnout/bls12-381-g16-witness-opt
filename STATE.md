@@ -17,6 +17,9 @@ All measurements come from `g16gen measure` on the isolated `g16/` clone (branch
 | **M3+M4 Final (drop-in)** | **`bls12-381-sp1`** | **2,446,808,736** | **6,896,787,300** | **9,343,596,036** | **36.46** | — | — | **`true`** | **63** | `--counts-only`, `-8.07M` from `Fq2::mul_unreduced` |
 | **M3+M4 Final (full sound)** | **`bls12-381-sp1-witness`** | **645,531,965** | **1,949,197,229** | **2,594,729,194** | **9.62** | **4,805,401** | **8,704** | **`true`** | **63** | **`--exact`, `w=10` + lazy `L1*L23` + `g2_add_with_x2`, `10.13×` vs baseline** |
 | **M3+M4 Final (Tate-kernel)** | **`bls12-381-sp1-witness-tate`** | **598,914,237** | **1,818,769,511** | **2,417,683,748** | **8.92** | **4,374,597** | **8,704** | **`true`** | **63** | **`--exact`, `69,252` inputs, `10.92×` vs baseline** |
+| **Push-Down (drop-in)** | **`bls12-381-sp1`** | **2,442,664,340** | **6,792,273,106** | **9,234,937,446** | **36.40** | — | — | **`true`** | **75** | `--counts-only`, `-4.14M` from Toom-5 `mul` + `exact_z` v4 |
+| **Push-Down (full sound)** | **`bls12-381-sp1-witness`** | **567,172,591** | **1,999,555,663** | **2,566,728,254** | **8.45** | **8,836,927** | **32,768** | **`true`** | **75** | **`--exact`, `146,596` inputs, Torus `T_2(Fq6)` + `s^2*ax=±1` + `L1*L3'`, `11.53×` vs baseline (`-78.36M`!)** |
+| **Push-Down (Tate-kernel)** | **`bls12-381-sp1-witness-tate`** | **522,448,491** | **1,877,595,811** | **2,400,044,302** | **7.79** | **8,446,733** | **32,768** | **`true`** | **75** | **`--exact`, `92,494` inputs, `12.52×` vs baseline (`-76.47M`!)** |
 
 ## Micro-Gadget Scoreboard (`g16gen measure --exact`)
 
@@ -29,7 +32,8 @@ All measurements come from `g16gen measure` on the isolated `g16/` clone (branch
 | M1 (DFT-4 + BitHeap naive + `Fq2` top-381) | 99,760 | 66,527 | 3,542,203 | 2,351,433 | 3,607 | 381 | `--exact` clean (`d5` XOR copy) |
 | M1+M2 (`exact_z` v1, `v=144u`) | 100,010 | 66,599 | 3,430,665 | 2,460,750 | 3,582 | 381 | Superseded by v2/v3 |
 | M1+M2 (`exact_z` v2, `w=16u` + Horner) | 99,760 | 66,759 | 3,111,878 | 2,221,293 | 3,607 | 381 | Superseded by v3 |
-| **M3+M4 Final (`exact_z` v3, 1/2-AND dividers)** | **99,760** | **66,759** | **2,911,654** | **2,021,069** | **3,607** | **381** | **`-630.5K` mul / `-330.4K` sq vs DFT-4** |
+| M3+M4 Final (`exact_z` v3, 1/2-AND dividers) | 99,760 | 66,759 | 2,911,654 | 2,021,069 | 3,607 | 381 | `-630.5K` mul / `-330.4K` sq vs DFT-4 |
+| **Push-Down (Toom-5 `mul` + `exact_z` v4)** | **99,572** | **66,759** | **2,905,616** | **2,018,713** | **3,542** | **381** | **`W=823`, `225=1-2^5+2^8`, `mul_3_pow_22`, `-188` fq-mul** |
 
 ## Witness Micro-Gadgets (`g16gen measure --exact`)
 
@@ -41,13 +45,17 @@ All measurements come from `g16gen measure` on the isolated `g16/` clone (branch
 | `bls12-381-witness-g1-subgroup` | 27,815 | 23,308,863 | 65,213,859 | 88,522,722 | 219,064 | 382 | CM `[1-x]Q`, 69 slopes |
 | `bls12-381-witness-msm` | 9,018 | 6,418,546 | 35,665,656 | 42,084,202 | 65,354 | 767 | Free-XOR `w=11`, 23 slopes |
 | `bls12-381-witness-miller-ne` (initial `w=8`) | 60,964 | 596,579,072 | 1,798,077,831 | 2,394,656,903 | 3,978,504 | 8,704 | Superseded by `w=10` + lazy `L1*L23` |
-| **`bls12-381-witness-miller-ne` (final `w=10`)** | **60,964** | **591,361,292** | **1,779,964,664** | **2,371,325,956** | **4,297,267** | **8,704** | **-5.22M ANDs; all `v5a`/runner limits `true`** |
+| `bls12-381-witness-miller-ne` (M3+M4 `w=10`) | 60,964 | 591,361,292 | 1,779,964,664 | 2,371,325,956 | 4,297,267 | 8,704 | Superseded by 2-pairing `L1*L3'` |
+| `bls12-381-witness-g1-subgroup` (Push-Down) | 27,815 | 22,362,049 | 60,979,926 | 83,341,975 | 198,927 | 382 | Lazy 3-Mont `g1_double`, `-946.8K`/pt |
+| `bls12-381-witness-gt-exp` (Push-Down) | 32,259 | 31,021,000 | 393,501,569 | 424,522,569 | 5,490,180 | 32,768 | Torus `T_2(Fq6)` `w=17` + `fq6_mul_sub` |
+| `bls12-381-witness-msm` (Push-Down) | 9,018 | 6,409,898 | 35,396,970 | 41,806,868 | 58,899 | 767 | Legacy benchmark, `-8.6K` vs M3+M4 |
+| **`bls12-381-witness-miller-ne` (Push-Down)** | **62,488** | **490,293,890** | **1,480,962,331** | **1,971,256,221** | **2,951,766** | **823** | **`-101.07M` ANDs! 2-pairing `L1*L3'` + 8-Mont `G2` + `PreparedFq12Eval`** |
 
-## Verification Gate Summary (`./scripts/loop.sh all`)
+## Verification Gate Summary
 
 - Retired BN254 symbol scan: `0` matches across `*.rs` and `Cargo.toml`.
 - `cargo fmt --check`: PASS.
 - `cargo clippy --no-deps --workspace --all-targets --all-features -- -D warnings -A clippy::chunks_exact_to_as_chunks`: PASS (`0` warnings, `0` errors).
-- `lean lake build`: PASS (`9` jobs, `63/63` constructive theorems, `0` `sorry`, `0` `native_decide`, `0` `Classical.choice`).
-- `cargo test --release --workspace`: PASS (`g16ckt` lib `200/200`, `witness_bls12_381` `15/15`, all other crates green).
+- `lean lake build`: PASS (`9` jobs, **`75/75` constructive theorems**, `0` `sorry`, `0` `native_decide`, `0` `Classical.choice`).
+- `cargo test --release`: `g16ckt` lib `205/205` PASS, `witness_bls12_381` `15/15` PASS, all other workspace crates PASS.
 - `g16gen measure --exact`: ALL targets pass `scratch_fits_runner = true`, `fanout_fits_v5a = true`, `wire_ids_fit_v5a = true`.

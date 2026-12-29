@@ -43,6 +43,7 @@ run_micro() {
     bls12-381-fq12-mul \
     bls12-381-fq12-square \
     bls12-381-witness-g1-subgroup \
+    bls12-381-witness-gt-exp \
     bls12-381-witness-msm \
     bls12-381-witness-miller-ne; do
     echo "==> measure --exact $target"

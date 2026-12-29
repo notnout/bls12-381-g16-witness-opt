@@ -222,4 +222,95 @@ theorem line_rescaling_invariance {G : Type} (grp : MulGroup G)
     gpow grp EXP_E (grp.mul kappa f_pos) = gpow grp EXP_E f_pos := by
   rw [gpow_mul_distrib, h_kappa, grp.mul_comm, grp.mul_one]
 
+/-- **`G_T` Decoupling via `E^{-1} mod r`**:
+    If `g ∈ μ_r` (`g^r = 1`), then `(g^(E_INV_R))^E = g`!
+    This allows pulling `e(alpha, beta)` and `e(L, gamma)` out of the Miller loop into `μ_r`. -/
+theorem gt_decoupling_e_power {G : Type} (grp : MulGroup G)
+    (g : G) (hg : gpow grp BLS_R g = grp.one) :
+    gpow grp EXP_E (gpow grp E_INV_R g) = g := by
+  rw [← gpow_mul, Nat.mul_comm EXP_E E_INV_R, e_inv_r_spec,
+      gpow_add, gpow_one, gpow_mul, hg, gpow_one_base, grp.mul_one]
+
+/-- **`G_T` Decoupling via `(3 * E)^{-1} mod r`**:
+    If `g ∈ μ_r` (`g^r = 1`), then `(g^(THREE_E_INV_R))^(3 * E) = g`!
+    Matches `ark_bls12_381::Bls12_381::final_exponentiation` raising to `3 * E`. -/
+theorem gt_decoupling_3e_power {G : Type} (grp : MulGroup G)
+    (g : G) (hg : gpow grp BLS_R g = grp.one) :
+    gpow grp (3 * EXP_E) (gpow grp THREE_E_INV_R g) = g := by
+  rw [← gpow_mul, Nat.mul_comm (3 * EXP_E) THREE_E_INV_R, three_e_inv_r_spec,
+      gpow_add, gpow_one, gpow_mul, hg, gpow_one_base, grp.mul_one]
+
+/-- **Torus `T_2(Fq6)` Denominator Invariance**:
+    Because `(p^6 - 1) ∣ E` (`Params.p6_sub_1_div_E`), any nonzero factor `κ ∈ F_{p^6}^*`
+    (with `κ^(p^6 - 1) = 1`) cancels identically under the final exponent `E`. -/
+theorem torus_t2_factor_invariance {G : Type} (grp : MulGroup G)
+    (g kappa : G) (h_k : gpow grp (BLS_P ^ 6 - 1) kappa = grp.one) :
+    gpow grp EXP_E (grp.mul kappa g) = gpow grp EXP_E g := by
+  obtain ⟨q, hq⟩ := p6_sub_1_div_E
+  have hkE : gpow grp EXP_E kappa = grp.one := by
+    rw [hq, Nat.mul_comm (BLS_P ^ 6 - 1) q, gpow_mul, h_k, gpow_one_base]
+  exact line_rescaling_invariance grp g kappa hkE
+
+/-- **Torus `T_2(Fq6)` Multiplication Step Soundness**:
+    Over `Fq12 = Fq6[w] / (w^2 - v)`, if `t3 * (t1 + t2) = t1 * t2 + v`,
+    then `(t1 + w) * (t2 + w) = (t1 + t2) * (t3 + w)` (differing only by `Fq6` factor `t1 + t2`). -/
+theorem torus_t2_step_sound (t1 t2 t3 v w : Int)
+    (hw : w * w = v) (hstep : t3 * (t1 + t2) = t1 * t2 + v) :
+    (t1 + w) * (t2 + w) = (t1 + t2) * (t3 + w) := by
+  have hl : (t1 + w) * (t2 + w) = (t1 * t2 + w * w) + (t1 + t2) * w := by
+    simp only [Int.add_mul, Int.mul_add]
+    rw [Int.mul_comm w t2]
+    omega
+  rw [hl, hw, ← hstep, Int.mul_comm t3 (t1 + t2), ← Int.mul_add]
+
+/-- **Symmetric Signed Window Exactness**:
+    For any window bit width `W` and unsigned digit `v`, the symmetric signed digit
+    `d = 2*v - (2^W - 1)` recovers `2*v` after adding the compile-time bias `2^W - 1`,
+    and by induction across `n` windows of width `W` starting at bit `W0`, the offset
+    sum cancels identically to the exact unsigned integer representation! -/
+def symWindowSum (v : Nat → Nat) (W0 W : Nat) : Nat → Int
+  | 0 => 0
+  | n + 1 =>
+    symWindowSum v W0 W n +
+      (2 * (v n : Int) - ((2 ^ W : Int) - 1)) * (2 ^ (W0 + n * W - 1) : Int)
+
+def symWindowOffset (W0 W : Nat) : Nat → Int
+  | 0 => 0
+  | n + 1 =>
+    symWindowOffset W0 W n + ((2 ^ W : Int) - 1) * (2 ^ (W0 + n * W - 1) : Int)
+
+def unsignedWindowSum (v : Nat → Nat) (W0 W : Nat) : Nat → Int
+  | 0 => 0
+  | n + 1 =>
+    unsignedWindowSum v W0 W n + (v n : Int) * (2 ^ (W0 + n * W) : Int)
+
+theorem symmetric_signed_window_exact (v : Nat → Nat) (W0 W n : Nat) (hW0 : 0 < W0) :
+    symWindowOffset W0 W n + symWindowSum v W0 W n = unsignedWindowSum v W0 W n := by
+  induction n with
+  | zero => simp [symWindowOffset, symWindowSum, unsignedWindowSum]
+  | succ n ih =>
+    simp only [symWindowOffset, symWindowSum, unsignedWindowSum]
+    have hsh : W0 + n * W = (W0 + n * W - 1) + 1 := by omega
+    have hpow : (2 : Int) ^ (W0 + n * W) = 2 * (2 : Int) ^ (W0 + n * W - 1) := by
+      rw [hsh]
+      simpa [Nat.succ_eq_add_one, Int.mul_comm] using (Int.pow_succ (2 : Int) (W0 + n * W - 1))
+    have hstep :
+        ((2 ^ W : Int) - 1) * (2 ^ (W0 + n * W - 1) : Int) +
+          (2 * (v n : Int) - ((2 ^ W : Int) - 1)) * (2 ^ (W0 + n * W - 1) : Int) =
+        (v n : Int) * (2 ^ (W0 + n * W) : Int) := by
+      rw [← Int.add_mul]
+      have hcancel : ((2 ^ W : Int) - 1) + (2 * (v n : Int) - ((2 ^ W : Int) - 1)) = 2 * (v n : Int) := by
+        omega
+      rw [hcancel, hpow]
+      calc (2 * (v n : Int)) * (2 : Int) ^ (W0 + n * W - 1)
+          = ((v n : Int) * 2) * (2 : Int) ^ (W0 + n * W - 1) := by
+              rw [Int.mul_comm (2 : Int) (v n : Int)]
+        _ = (v n : Int) * (2 * (2 : Int) ^ (W0 + n * W - 1)) := Int.mul_assoc _ _ _
+    calc (symWindowOffset W0 W n + ((2 ^ W : Int) - 1) * (2 ^ (W0 + n * W - 1) : Int)) +
+            (symWindowSum v W0 W n + (2 * (v n : Int) - ((2 ^ W : Int) - 1)) * (2 ^ (W0 + n * W - 1) : Int))
+        = (symWindowOffset W0 W n + symWindowSum v W0 W n) +
+            (((2 ^ W : Int) - 1) * (2 ^ (W0 + n * W - 1) : Int) +
+              (2 * (v n : Int) - ((2 ^ W : Int) - 1)) * (2 ^ (W0 + n * W - 1) : Int)) := by omega
+      _ = unsignedWindowSum v W0 W n + (v n : Int) * (2 ^ (W0 + n * W) : Int) := by rw [ih, hstep]
+
 end Bls12381WitnessOpt.NovakovicEagen
