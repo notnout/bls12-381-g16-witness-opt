@@ -38,4 +38,20 @@ Every mathematically disproved or empirically rejected optimization is recorded 
 
 ## Empirical Dead Ends (Implementation Experiments)
 
-_(Experiments rejected during Milestones 1–4 will be logged here with exact measured numbers.)_
+### 6. `bigint/mul.rs` Aggressive Lower Toom-3 Cutoffs (`TOOM3_MUL_THRESHOLD = 64` / `96`)
+- **Idea:** Lower `TOOM3_MUL_THRESHOLD` to `64` (or `96` with `TOOM4_MUL_THRESHOLD = 112`) and `TOOM3_SQ_THRESHOLD` to `64` / `96`.
+- **Measured:**
+  - After switching `mul_naive` and `square_naive` to `BitHeap`, `len=64` mul: `karatsuba=5,277`, `toom3=5,540`, `toom4=5,733` (`TOOM3_MUL_THRESHOLD=64` failed `karatsuba_policy`).
+  - `TOOM3_MUL_THRESHOLD=96, TOOM4_MUL_THRESHOLD=112`: `fq-mul` rose `99,760 -> 100,010` (`+250` ANDs because `pinf = 93` stopped using `toom3`).
+  - `TOOM3_SQ_THRESHOLD=96, TOOM4_SQ_THRESHOLD=180`: `len=97` square failed `karatsuba_square_policy` (`toom3=6,035` vs `kar=6,032`) and `fq-square` rose `66,527 -> 66,599` (`+72`).
+- **Final tuned cutoffs (all 33/33 `bigint::mul::` tests passing):** `is_use_karatsuba = (len == 14 || len >= 16)`, `TOOM3_MUL_THRESHOLD = 90`, `TOOM4_MUL_THRESHOLD = 112`, `is_use_karatsuba_sq = (len >= 20)`, `TOOM3_SQ_THRESHOLD = 114`, `TOOM4_SQ_THRESHOLD = 180` (`fq-mul = 99,760`, `fq-square = 66,759`).
+
+### 7. Exact-`Z` `Fq[w]` v1 (`v = 144u` + general NAF causal divider)
+- **Measured (`g16gen --exact`):**
+  - `fq12-mul`: `3,430,665` ANDs (`-111.5K` vs DFT-4)
+  - `fq12-square`: `2,460,750` ANDs (`+109.3K` worse than DFT-4 `2,351,433`!)
+  - Phase breakdown showed `2 * eval = 307K`, `23 * bigint::mul = 2,017K`, `interp + red + mont = 1,106K` (repeated `144^k = 2^{4k} * 9^k` divisions + generic `2–3.5` AND/bit dividers).
+- **Superseded by Exact-`Z` v3 (note: updates §2 above!):** Switching to rational nodes `w = 16u` (pure shift unscaling!), Horner 3-points, cached `c0*3^22`, fused tower reduction, and direct `1`-AND/bit (`2^k ± 1`) / `2`-AND/bit (`1 + 2^k1 + 2^k2`) causal dividers dropped `fq12-mul` to **`2,911,654` ANDs** (`-630.5K` vs DFT-4!) and `fq12-square` to **`2,021,069` ANDs** (`-330.4K` vs DFT-4!).
+
+### 8. Lim–Lee Comb / Frobenius-GLV for `G1` MSM Scalar Check
+- Noted during analysis: `sp1_msm_witnessed` already costs only `6.42M` ANDs (`~1%` of the verifier) with `w=11` Free-XOR one-hot lookup and 23 slopes, so adding extra GLV endomorphism complexity for the 1-scalar SP1 MSM has negligible ROI (< 2M ANDs) vs Miller-loop savings.

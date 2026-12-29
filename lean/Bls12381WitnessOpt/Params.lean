@@ -117,12 +117,14 @@ theorem three_p_poly :
   rw [heq, heq2] at hr
   omega
 
+set_option exponentiation.threshold 512 in
 /-- `p < 2^381` (strictly fits in 381 wires). -/
 theorem bls_p_lt_mont_r : BLS_P < MONT_R := by
   have h1 : MONT_R = 2 ^ 190 * 2 ^ 191 := by
     unfold MONT_R; rw [← Nat.pow_add]
   rw [h1]; decide
 
+set_option exponentiation.threshold 512 in
 /-- `4 * p < 2^383` (range bound of `3p`-Montgomery reduction output `S`). -/
 theorem four_bls_p_lt_2pow383 : 4 * BLS_P < 2 ^ 383 := by
   have h1 : (2 : Nat) ^ 383 = 4 * MONT_R := by
