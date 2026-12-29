@@ -55,3 +55,10 @@ Every mathematically disproved or empirically rejected optimization is recorded 
 
 ### 8. Lim–Lee Comb / Frobenius-GLV for `G1` MSM Scalar Check
 - Noted during analysis: `sp1_msm_witnessed` already costs only `6.42M` ANDs (`~1%` of the verifier) with `w=11` Free-XOR one-hot lookup and 23 slopes, so adding extra GLV endomorphism complexity for the 1-scalar SP1 MSM has negligible ROI (< 2M ANDs) vs Miller-loop savings.
+
+### 9. Further `mul_line_l1_by_l23` Lazy Reduction on `(q0, q2, q_prod)`
+- Checked during M3+M4 tuning: `q0`, `q2`, and `q_prod` are independent `Fq2::mul_montgomery` products whose 6 `3p`-Montgomery reductions (`t0 = xi*(q2 + u2)`, `t1 = q0 + u0`, `t2 = q_prod - q0 - q2 + u1`) cannot eliminate any further reduction without shifting the `Fq12::mul_montgomery` input boundary out of canonical `[0, p)`. Combining `p0, p3, vp1, vm1` lazily in `[0, p*R)` already captures the full `-2` reductions/row win (`14 -> 12`).
+
+### 10. `w = 8` vs `w = 10` Odd-Multiple Table for `L_23`
+- Initial M3 used `w = 8` (`128` entries, `~38` non-zero NAF digits/coord, `bls12-381-sp1-witness = 650,758,379` ANDs — `758K` above the `650M` target).
+- Upgrading to `w = 10` (`512` entries, `~31` digits/coord, combined with `Fq2::mul_unreduced`, lazy 12-reduce `mul_line_l1_by_l23`, and `g2_add_distinct_witnessed_with_x2`) pushed total ANDs to **`645,531,965`** (`-5.23M` ANDs) and Tate-kernel to **`598,914,237`** (`-5.23M` ANDs) with modest scratch growth (`4.49M -> 4.81M` slots, still `< 0.12%` of runner limit). Pushing beyond `w = 10` (`w = 11`: `1,024` entries × `7` tables × `392` bits) has rapidly diminishing NAF-digit savings against table build cost and scratch footprint.

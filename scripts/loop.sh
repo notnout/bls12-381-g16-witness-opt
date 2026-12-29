@@ -22,7 +22,7 @@ run_check() {
   echo "==> cargo fmt --check..."
   (cd "$G16" && cargo fmt --check)
   echo "==> cargo clippy..."
-  (cd "$G16" && ak-run -- cargo clippy --no-deps --workspace --all-targets --all-features)
+  (cd "$G16" && ak-run -- cargo clippy --no-deps --workspace --all-targets --all-features -- -D warnings -A clippy::chunks_exact_to_as_chunks)
   echo "==> lean lake build..."
   (cd "$LEAN" && ak-run -- lake build)
 }
@@ -37,6 +37,7 @@ run_micro() {
   (cd "$G16" && ak-run -- cargo build --release --bin g16gen)
   local bin="$G16/target/release/g16gen"
   for target in \
+    bls12-381-fq-mont-reduce \
     bls12-381-fq-mul \
     bls12-381-fq-square \
     bls12-381-fq12-mul \
@@ -45,7 +46,7 @@ run_micro() {
     bls12-381-witness-msm \
     bls12-381-witness-miller-ne; do
     echo "==> measure --exact $target"
-    "$bin" measure --exact "$target" || echo "  (skipped $target: not registered yet)"
+    "$bin" measure --exact "$target"
   done
 }
 
@@ -53,19 +54,11 @@ run_sp1() {
   echo "==> Building g16gen (--release)..."
   (cd "$G16" && ak-run -- cargo build --release --bin g16gen)
   local bin="$G16/target/release/g16gen"
-  for target in bls12-381-sp1 bls12-381-sp1-witness bls12-381-sp1-witness-tate; do
-    echo "==> measure --counts-only $target --allow-fixtures"
-    local out="/tmp/${target}_counts.json"
-    if "$bin" measure --counts-only "$target" --allow-fixtures > "$out"; then
-      cat "$out"
-      echo ""
-      if [[ "$target" == "bls12-381-sp1-witness" ]]; then
-        echo "==> measure --exact $target --allow-fixtures $out"
-        "$bin" measure --exact "$target" --allow-fixtures "$out"
-      fi
-    else
-      echo "  (skipped $target: not registered yet)"
-    fi
+  echo "==> measure --counts-only bls12-381-sp1 --allow-fixtures"
+  "$bin" measure --counts-only bls12-381-sp1 --allow-fixtures
+  for target in bls12-381-sp1-witness bls12-381-sp1-witness-tate; do
+    echo "==> measure --exact $target --allow-fixtures"
+    "$bin" measure --exact "$target" --allow-fixtures
   done
 }
 
