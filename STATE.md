@@ -20,6 +20,8 @@ All measurements come from `g16gen measure` on the isolated `g16/` clone (branch
 | **Push-Down (drop-in)** | **`bls12-381-sp1`** | **2,442,664,340** | **6,792,273,106** | **9,234,937,446** | **36.40** | — | — | **`true`** | **75** | `--counts-only`, `-4.14M` from Toom-5 `mul` + `exact_z` v4 |
 | **Push-Down (full sound)** | **`bls12-381-sp1-witness`** | **567,172,591** | **1,999,555,663** | **2,566,728,254** | **8.45** | **8,836,927** | **32,768** | **`true`** | **75** | **`--exact`, `146,596` inputs, Torus `T_2(Fq6)` + `s^2*ax=±1` + `L1*L3'`, `11.53×` vs baseline (`-78.36M`!)** |
 | **Push-Down (Tate-kernel)** | **`bls12-381-sp1-witness-tate`** | **522,448,491** | **1,877,595,811** | **2,400,044,302** | **7.79** | **8,446,733** | **32,768** | **`true`** | **75** | **`--exact`, `92,494` inputs, `12.52×` vs baseline (`-76.47M`!)** |
+| **Audit & E2E Hardening (full sound)** | **`bls12-381-sp1-witness`** | **567,172,591** | **1,999,555,663** | **2,566,728,254** | **8.45** | **8,836,927** | **32,768** | **`true`** | **81** | **Real `.v5a` (39.74 GiB) → `.v5c` (28.99 GiB) → PFHG garble+2eval+2exec `22.85s`, `ExecTask` `7.38s`, `max_component_credits=32,768`** |
+| **Audit & E2E Hardening (Tate-kernel)** | **`bls12-381-sp1-witness-tate`** | **522,448,491** | **1,877,595,811** | **2,400,044,302** | **7.79** | **8,446,733** | **32,768** | **`true`** | **81** | **0-gate parity, hardened VK/API checks, 0 dead DFT-4 Lean proofs** |
 
 ## Micro-Gadget Scoreboard (`g16gen measure --exact`)
 
@@ -47,15 +49,23 @@ All measurements come from `g16gen measure` on the isolated `g16/` clone (branch
 | `bls12-381-witness-miller-ne` (initial `w=8`) | 60,964 | 596,579,072 | 1,798,077,831 | 2,394,656,903 | 3,978,504 | 8,704 | Superseded by `w=10` + lazy `L1*L23` |
 | `bls12-381-witness-miller-ne` (M3+M4 `w=10`) | 60,964 | 591,361,292 | 1,779,964,664 | 2,371,325,956 | 4,297,267 | 8,704 | Superseded by 2-pairing `L1*L3'` |
 | `bls12-381-witness-g1-subgroup` (Push-Down) | 27,815 | 22,362,049 | 60,979,926 | 83,341,975 | 198,927 | 382 | Lazy 3-Mont `g1_double`, `-946.8K`/pt |
-| `bls12-381-witness-gt-exp` (Push-Down) | 32,259 | 31,021,000 | 393,501,569 | 424,522,569 | 5,490,180 | 32,768 | Torus `T_2(Fq6)` `w=17` + `fq6_mul_sub` |
+| `bls12-381-witness-gt-exp` (Push-Down) | 32,257 | 31,021,000 | 393,501,569 | 424,522,569 | 5,490,178 | 32,768 | Torus `T_2(Fq6)` `w=17` + `fq6_mul_sub` (`SCALAR_BITS = 253`) |
 | `bls12-381-witness-msm` (Push-Down) | 9,018 | 6,409,898 | 35,396,970 | 41,806,868 | 58,899 | 767 | Legacy benchmark, `-8.6K` vs M3+M4 |
 | **`bls12-381-witness-miller-ne` (Push-Down)** | **62,488** | **490,293,890** | **1,480,962,331** | **1,971,256,221** | **2,951,766** | **823** | **`-101.07M` ANDs! 2-pairing `L1*L3'` + 8-Mont `G2` + `PreparedFq12Eval`** |
+
+## End-to-End `.v5a` / `.v5c` / `ckt-gobble` Benchmark (`sp1_witness_full_v5a_v5c_garble_eval`)
+
+- Fixture: `odd-popcount/m.proof` vs flipped `raw_public_input[0] ^= 1` (exact `garbler_true_label` / `garbler_false_label` match).
+- `v5a_bytes`: `42,671,860,557` (`39.74 GiB`), `v5c_bytes`: `31,122,522,112` (`28.99 GiB`), `and_ct_bytes`: `9,074,761,456` (`8.4515 GiB`).
+- `max_component_credits`: **`32,768`** (`50.0%` of `Credits::MAX = 65,535`), `max_fanout`: `32,768`, `peak_scratch_slots`: `8,836,927`.
+- Timings: `count` `30.27 s`, `preflight + .v5a` `367.00 s`, `prealloc .v5c` `436.50 s`, `1× Garble + 2× Eval + 2× Exec` **`22.85 s`**, standalone cleartext `ExecTask` **`7.38 s`**.
+- Ordered gate trace BLAKE3: `35bf9c4cefdef3b1ed410c65864e26ee8fbcdc97c7a9943e1cd9916892848660`.
 
 ## Verification Gate Summary
 
 - Retired BN254 symbol scan: `0` matches across `*.rs` and `Cargo.toml`.
 - `cargo fmt --check`: PASS.
 - `cargo clippy --no-deps --workspace --all-targets --all-features -- -D warnings -A clippy::chunks_exact_to_as_chunks`: PASS (`0` warnings, `0` errors).
-- `lean lake build`: PASS (`9` jobs, **`75/75` constructive theorems**, `0` `sorry`, `0` `native_decide`, `0` `Classical.choice`).
-- `cargo test --release`: `g16ckt` lib `205/205` PASS, `witness_bls12_381` `15/15` PASS, all other workspace crates PASS.
+- `lean lake build`: PASS (`9` jobs, `0` warnings, **`81/81` constructive theorems**, `0` `sorry`, `0` `native_decide`, `0` `Classical.choice`, `0` dead DFT-4 proofs).
+- `cargo test --release --workspace`: PASS (incl. `witness_bls12_381` `16/16` and `witness_gadget_v5a_v5c_garble_eval_roundtrip`).
 - `g16gen measure --exact`: ALL targets pass `scratch_fits_runner = true`, `fanout_fits_v5a = true`, `wire_ids_fit_v5a = true`.

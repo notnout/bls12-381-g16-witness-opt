@@ -1,6 +1,6 @@
 # Witness-Assisted BLS12-381 Groth16 Garbled-Circuit Verifier (`[C5]`)
 
-Standalone, reproducible, formally verified witness-assisted BLS12-381 Groth16 boolean-circuit verifier achieving **567.2M AND gates (8.45 GiB PFHG @ 16 B/AND)** with full G1 + G2 subgroup soundness — and **522.4M AND gates (7.79 GiB PFHG)** in the explicitly documented Tate-kernel variant — with **zero Fiat-Shamir heuristics**, strictly `{XOR, AND}` compatible with `g16gen` / `v5a` / `v5c` / `ckt-gobble`, and backed by a **75-theorem**, zero-`sorry`, zero-`native_decide`, constructive Lean 4 soundness proof suite (`Toolkit.AxiomAudit`).
+Standalone, reproducible, formally verified witness-assisted BLS12-381 Groth16 boolean-circuit verifier achieving **567.2M AND gates (8.45 GiB PFHG @ 16 B/AND)** with full G1 + G2 subgroup soundness — and **522.4M AND gates (7.79 GiB PFHG)** in the explicitly documented Tate-kernel variant — with **zero Fiat-Shamir heuristics**, strictly `{XOR, AND}` compatible with `g16gen` / `v5a` / `v5c` / `ckt-gobble` (verified end-to-end on real `.v5a`/`.v5c` artifacts and PFHG garble/eval in **22.85 s**!), and backed by an **81-theorem**, zero-`sorry`, zero-`native_decide`, constructive Lean 4 soundness proof suite (`Toolkit.AxiomAudit`).
 
 ## Headline Comparison (Real SP1 BLS12-381 Proof Circuit)
 
@@ -89,7 +89,7 @@ All field elements are canonical little-endian Montgomery residues ($R = 2^{381}
 | `bls12-381-fq12-mul` | 9,144 | 2,905,616 | 8,716,478 | 11,622,094 | — | 54,958 | 823 | `true` |
 | `bls12-381-fq12-square` | 4,572 | 2,018,713 | 6,582,311 | 8,601,024 | — | 46,630 | 405 | `true` |
 | `bls12-381-witness-g1-subgroup` | 27,815 | 22,362,049 | 60,979,926 | 83,341,975 | — | 198,927 | 382 | `true` |
-| `bls12-381-witness-gt-exp` | 32,259 | 31,021,000 | 393,501,569 | 424,522,569 | 0.46 | 5,490,180 | 32,768 | `true` |
+| `bls12-381-witness-gt-exp` | 32,257 | 31,021,000 | 393,501,569 | 424,522,569 | 0.46 | 5,490,178 | 32,768 | `true` |
 | `bls12-381-witness-miller-ne` | 62,488 | 490,293,890 | 1,480,962,331 | 1,971,256,221 | 7.31 | 2,951,766 | 823 | `true` |
 | **`bls12-381-sp1-witness` (full sound)** | **146,596** | **567,172,591** | **1,999,555,663** | **2,566,728,254** | **8.45** | **8,836,927** | **32,768** | **`true`** |
 | **`bls12-381-sp1-witness-tate` (Tate-kernel)** | **92,494** | **522,448,491** | **1,877,595,811** | **2,400,044,302** | **7.79** | **8,446,733** | **32,768** | **`true`** |
@@ -111,20 +111,72 @@ All field elements are canonical little-endian Montgomery residues ($R = 2^{381}
 cd lean && lake build
 ```
 
+## End-to-End `.v5a` / `.v5c` / `ckt-gobble` Verification & Benchmark
+
+Measured via `cargo test --release -p g16gen -- sp1_witness_full_v5a_v5c_garble_eval --ignored --nocapture` on the real SP1 fixture `odd-popcount/m.proof` (single-pass `GarbleEvalExecTask` driving `ckt-gobble` PFHG half-gates + two evaluators + two cleartext executors, followed by standalone `ckt-runner-exec::ExecTask`):
+
+| Metric | Measured Value | Limit / Check |
+| :--- | ---: | :--- |
+| AND gates (`and_ct_bytes`) | `567,172,591` (`9,074,761,456 B` = **8.4515 GiB**) | Exact `16 B/AND` PFHG |
+| XOR gates / Emitted gates | `1,999,555,663` / `2,566,728,254` | Exact 0-gate parity |
+| Ordered gate trace BLAKE3 | `35bf9c4cefdef3b1…92848660` | Full 64-hex in test log |
+| `.v5a` artifact size (`g16.ckt`) | `42,671,860,557 B` (`39.74 GiB`) | Checksum PASS |
+| `.v5c` artifact size (`v5c.ckt`) | `31,122,522,112 B` (`28.99 GiB`) | Checksum PASS |
+| `peak_scratch_slots` (`header.scratch_space`) | `8,836,927` (`~141 MB`/instance @ 16 B/label) | `0.21%` of `u32::MAX` |
+| `max_fanout` | `32,768` | `0.20%` of `v5a_credits` (`16,777,215`) |
+| `max_component_credits` | `32,768` | `50.0%` of `Credits::MAX` (`65,535`) |
+| Garbled output labels (`m.proof` / `raw[0] ^= 1`) | Exact `garbler_true_label` / `garbler_false_label` | PASS (`true` / `false`) |
+| `count` / `preflight + .v5a` / `prealloc .v5c` | `30.27 s` / `367.00 s` / `436.50 s` | Apple Silicon |
+| **PFHG `1× Garble + 2× Eval + 2× Exec`** | **`22.85 s`** | Full 2.57B-gate `.v5c` stream |
+| **Standalone cleartext `ExecTask`** | **`7.38 s`** | Full 2.57B-gate `.v5c` stream |
+
+## BitVM3 / Mosaic Wire-Cost & Fanout Accounting
+
+Although `primary_inputs` rises from `1,824` (compressed pure drop-in) to `146,596` bits (`18,325 B`), **zero extra bytes hit Bitcoin on-chain**:
+
+| Input Partition | Bits | Bytes | Protocol Binding & Cost |
+| :--- | ---: | ---: | :--- |
+| Public input (`raw_public_input`) | `288` | `36.0 B` | On-chain committed |
+| Uncompressed affine proof `(A, B, C)` + `is_inf` | `3,051` | `381.4 B` | On-chain committed |
+| **On-chain committed subtotal** | **`3,339`** | **`417.4 B`** | **`0` extra on-chain bytes for hints** |
+| Untrusted evaluator-only advice (`ne_c`, `s`/`neg_s`, `c_y_inv`, `gt_torus_steps`, `G1` subgroup, `G2` slopes) | `143,257` | `17,907.1 B` | OT extension: `143,257 × 16 B ≈ 2.29 MB` one-time setup vs **−19 to −89 GiB** saved in garbled tables (`~8,500×` to `~39,000×` net savings) |
+
+- **Fanout & `component_credits`:** `max_fanout = 32,768` (`0.20%` of `v5a_credits = 16,777,215`) and exact `max_component_credits = 32,768` (`50.0%` of `Credits::MAX = 65,535`, driven by `idx_bits[15]` inside `demux_one_hot(16)` in `eval_gt_rhs_torus` — well below `preflight`'s 80% warning threshold).
+
+## Completeness Edge Cases & Exceptional-Point Analysis
+
+Every completeness assumption in the witness-assisted push-down is either mathematically impossible, enforced at compile time, or bounded with explicit failure semantics (all strictly **completeness-only** — soundness holds unconditionally because the circuit checks every guard):
+
+1. **Torus `T_2(Fq6)` (`gt_table.rs`):**
+   - For `g = c0 + c1·w ∈ μ_r`, `g.c1 = 0 ⇔ g = 1` (since `r` is odd, `-1 ∉ μ_r`; proved in `NovakovicEagen.lean::order_two_trivial_in_mu_r`).
+   - `signed[j][idx] = H_j^{2·idx+1}` has `1 ≤ 2·idx+1 < 2^17 < r`, so it never hits `1` when `G_base ≠ 1`.
+   - `t_ab` and all `32,768` `w0` entries are checked deterministically before emitting gates by `check_key_witness` → `try_get_gt_tables` (random VK hit probability `≤ 2^{-240}`; `0` hits on SP1 VK).
+   - At each of the 14 window steps, `t_acc + pt = 0` occurs iff the partial exponent `d_j(s) = -dlog_{G_base}(T_ab · G_bias)` (`≤ 14/r ≈ 2^{-251}` per honest proof). When it happens, `compute_gt_torus_witness` returns `Err(...)` and the circuit's `denom_nz` check outputs `false`.
+2. **`s^2 · a.x = ±1` curve scaling (`miller.rs`):**
+   - On `E(Fp): y^2 = x^3 + 4`, `x = 0 ⇒ y = ±2` (order 3). Since `gcd(3, r) = 1`, `a.x = 0` is impossible for every `A ∈ G_1 \ {O}` (`SubgroupSoundness.lean::g1_nonzero_not_order3`).
+   - Even in Tate-kernel mode, shifting `A ∈ G_1 \ {O}` by any `h_1`-torsion point `T ∈ E(Fp)[h_1]` can never land on `(0, ±2)` because `3 ∣ h_1` and `gcd(h_1, r) = 1` (`SubgroupSoundness.lean::tate_shift_cannot_land_on_order3`). Pure torsion `A = (0, ±2)` is cleanly rejected in both full-sound and Tate-kernel modes.
+3. **`c.y = 0` line normalization (`miller.rs`):** Since `h_1` and `r` are both odd (`Params.lean::bls_h1_odd`, `bls_r_odd`), `#E(Fp) = h_1 · r` is odd, so `E(Fp)` has **zero** 2-torsion points (`y = 0`) anywhere — both full-sound and Tate-kernel modes always have `c.y ≠ 0`.
+4. **Miller & G1-subgroup intermediate slopes (`miller.rs`, `curve_ops.rs`):** All loop multipliers along `|x|` and `1 - x` satisfy `1 ≤ k < 2^64 << r - 1`, so intermediate points are never `O`, never have `y = 0`, and never hit `dx = 0`.
+5. **Scalar width & degenerate inputs:** `digest_wire_sp1` emits `[WireId; 253]` directly (`SCALAR_BITS = 253`), enforcing `scalar < 2^253` at compile time. `A, B, C, L = O` are rejected (matching upstream `groth16_bls12_381.rs`). `check_key_witness` validates finiteness, on-curve, subgroup membership, `ell_coeffs_unit_c2(-delta)`, and `try_get_gt_tables` with **0 emitted gates** on failure.
+
 ## Verification & Adversarial Test Suite
 
-- **End-to-end SP1 & Adversarial Tests (`g16/g16ckt/tests/witness_bls12_381.rs`, `15/15` passing):**
+- **End-to-end SP1 & Adversarial Tests (`g16/g16ckt/tests/witness_bls12_381.rs`, `16/16` passing):**
   - Positive real SP1 proofs: `odd-popcount/m.proof` and `n.proof` (full sound) and `m.proof` (Tate-kernel).
-  - Adversarial rejections (`false` under `check_g1_subgroup = true`): flipped public-input bit, swapped `m.proof` on `n.values`, negated `A`, non-subgroup `A`/`C`/`B` (including recomputed Miller slopes for `B'`), off-curve `A`/`B`/`C`, proof infinity flags, raw bit-level non-canonical `>= p` injections (`A.x`, `ne_c.c0`, `s`, `c_y_inv`, `gt_torus_steps[0]`, `Q_A.x`, `g2_slopes[0].c0`), zero prepared input `L = O`, `ne_c = 0`, `ne_c + 1`, `ne_c * ω`, `s = 0`, `s + 1`, flipped `neg_s`, `c_y_inv = 0`, `c_y_inv + 1`, tampered `gt_torus_steps[0]` & `[13]`, tampered `Q_A`/`Q_C`/slopes, and forced `dx = 0` / `y = 0` / `P = -Q` / `A = (0, 2)` slope/inverse forgeries.
-  - Tradeoff demonstration: `A' = A + (0, 2)` with fresh hints is **accepted** in Tate-kernel mode (`check_g1_subgroup = false`) and **rejected** in full-sound mode (`check_g1_subgroup = true`).
-- **Workspace invariants:** `0` retired BN254 symbols, `cargo fmt --check` clean, `cargo clippy --no-deps --workspace --all-targets --all-features -- -D warnings -A clippy::chunks_exact_to_as_chunks` clean (`0` warnings, `0` errors), `ComponentTemplatePool`-uniform (`HeapBit::Wire`).
+  - Adversarial rejections (`false` under `check_g1_subgroup = true`): flipped public-input bit, swapped `m.proof` on `n.values`, negated `A`, non-subgroup `A`/`C`/`B` (including recomputed Miller slopes for `B'`), off-curve `A`/`B`/`C`, proof infinity flags, raw bit-level non-canonical `>= p` injections (`A.x`, `ne_c.c0`, `s`, `c_y_inv`, `gt_torus_steps[0]`, `Q_A.x`, `g2_slopes[0].c0`), zero prepared input `L = O`, `ne_c = 0`, `ne_c + 1`, `ne_c * ω`, `s = 0`, `s + 1`, flipped `neg_s`, `c_y_inv = 0`, `c_y_inv + 1`, tampered `gt_torus_steps[0]` & `[13]`, tampered `Q_A`/`Q_C`/slopes, forced `dx = 0` / `y = 0` / `P = -Q` / `A = (0, 2)` slope/inverse forgeries, and `rejects_malformed_verifying_keys_before_emitting_gates` (`alpha/beta/gamma/delta/k[1]=O`, non-subgroup VK points, wrong `gamma_abc_g1.len()` — all `0` emitted gates).
+  - Tradeoff demonstration: `A' = A + (0, 2)` with fresh hints is **accepted** in Tate-kernel mode (`check_g1_subgroup = false`) and **rejected** in full-sound mode (`check_g1_subgroup = true`), while pure torsion `A = (0, 2)` is rejected in both.
+- **Extreme-value & debug-mode verification:** `exact_z_fq6_extremes_p_minus_1` (fixing `reduce_and_mont_tower_fq6` debug assertion to `2 * 381 + 12`), `extreme_p_minus_1_mul_and_square_match_native` (raw `p - 1` limbs exercising 764-bit `p2`/`s_sum` wrap mod `2^763`), `witnessed_g2_ops_reject_infinity_flags`, `gt_torus_try_compress_and_overrange_guard`, and heap-backed `RawBits` in `curve_ops::tests`.
+- **Workspace invariants:** `0` retired BN254 symbols, `cargo fmt --check` clean, `cargo clippy --no-deps --workspace --all-targets --all-features -- -D warnings -A clippy::chunks_exact_to_as_chunks` clean (`0` warnings, `0` errors), `0` `#[allow(...)]` attributes in touched modules, `ComponentTemplatePool`-uniform (`HeapBit::Wire`).
 
-## Formal Verification (`lean/`)
+## Formal Verification & Lean-to-Rust Boundary (`lean/`)
 
-Zero-Mathlib, zero-`sorry`, zero-`native_decide`, constructive Lean 4 (`v4.33.1`, **75/75 theorems**) enforced by `Toolkit.AxiomAudit.assertConstructiveAxioms` (allowing only `[propext, Quot.sound]`, zero `Classical.choice`):
-- `Params.lean`: BLS12-381 `p, r, x, 3p` polynomial, 4-add `u_0` factorization, divisibility, `E_INV_R` / `THREE_E_INV_R` certificates, `p6_sub_1_div_E`, `bls_h1_odd`, `bls_p_mod_4`, and Bézout certificates.
-- `Montgomery3p.lean`: Factored causal `3p`-Montgomery congruence, `< 4p` bound, 2-step reduction, causal `Q[k]` identities, witness inversion soundness, 3-square `Fq2`, `Fq[w]/(w^12 - 2w^6 + 2)` exact-`Z` reduction/tower equivalence, `hi_fold_mont_equiv`, and `odd_div_exact_mod2n_unique`.
-- `AffineChord.lean`: Chord/tangent slope uniqueness, `dx == 0` forgery prevention, complete affine addition soundness, curve-scaling isomorphism, `sqrt_inv_scaling_nonzero`, and `scaled_l1_l3_product_s0_zero`.
-- `SubgroupSoundness.lean`: Uncompressed canonical/on-curve checks, CM $\mathbb{Z}[\omega]$ `[1-x]Q` G1 subgroup soundness & completeness, fused G2 subgroup soundness, and Tate-kernel G1-omission soundness + explicit order-3 cofactor malleability.
-- `NovakovicEagen.lean`: General and BLS12-381 `p^7 + x` pairing soundness/completeness, `c != 0` guard necessity, line-rescaling invariance, `gt_decoupling_e_power`, `gt_decoupling_3e_power`, `torus_t2_factor_invariance`, `torus_t2_step_sound`, and `symmetric_signed_window_exact`.
-- `AxiomCheck.lean`: Compile-time `assertConstructiveAxioms` gate + `#print axioms`.
+Zero-Mathlib, zero-`sorry`, zero-`native_decide`, constructive Lean 4 (`v4.33.1`, **81/81 theorems**, `0` warnings) enforced by `Toolkit.AxiomAudit.assertConstructiveAxioms` (allowing only `[propext, Quot.sound]`, zero `Classical.choice`). All 7 obsolete DFT-4 `GaussInt` proofs were removed so every theorem corresponds directly to active Rust code.
+
+| Layer | Proved Constructively in Lean 4 (81 Theorems) | Verified by Rust Tests / Runtime Checks | Explicit Trusted / Unformalized Boundary |
+| :--- | :--- | :--- | :--- |
+| Constants & parameters (`Params.lean`) | Bit-exact `BLS_P`, `BLS_R`, `BLS_U`, `BLS_U0`, `BLS_H1`, `K_NE`, `E_INV_R`, `THREE_E_INV_R`, `BLS_ONE_MINUS_X`; `3p` poly; `u0` factorization; `bezout_3_r`, `bezout_m1_r`, `bezout_h1_r`, `bezout_p7_plus_x_E`, `bls_h1_odd`, `bls_r_odd`, `bls_h1_div_3`, `bls_p_mod_4`, `p6_sub_1_div_E` | Automated cross-check matching `K_NE_U64_LE`, `THREE_E_INV_R_U64_LE`, `ONE_MINUS_X` bit-for-bit | `ark_bls12_381` Montgomery encoding & host `generate_sp1_witness` (completeness-only; untrusted by verifier) |
+| Arithmetic & `3p`-Mont (`Montgomery3p.lean`) | Congruence, `< 4p` bound, 2-step reduction, causal `Q[k]` rules, `u0` stream mul, witness inversion soundness/uniqueness, Mont bijection, 3-sq `Fq2`, `fq2_im_fits_763`, `fq12_poly_w_*`, `fq6_poly_v_*`, `exact_z_fq12_coeff_bound`, `exact_z_fq6_coeff_bound`, `hi_fold_mont_equiv`, `odd_div_exact_mod2n_unique` | `montgomery.rs`, `fq2.rs` (incl. `p-1` extreme), `exact_z.rs`, `exact_z_fq6.rs` (incl. `p-1` extreme), `const_table.rs` differential tests (debug + release) | Gate-level boolean lowering (`BitHeap`, Toom-4/5, `w=10` w-NAF) & BLAKE3 circuit (`blake3.rs`) |
+| Affine chords & scaling (`AffineChord.lean`) | Chord/tangent uniqueness, `dx == 0` / `y == 0` forgery prevention, complete-add slope independence, curve-scaling iso & slope, `sqrt_inv_scaling_nonzero`, `scaled_l1_l3_product_s0_zero` | `curve_ops.rs` (`g1`/`g2` inf, `dx=0`, `y=0`, `P=-Q`), `const_table.rs` `L1*L3'` differential tests | Exact equivalence of Rust `LineFolder` sign convention `sigma_lam` against `ark_bls12_381` (tested end-to-end on `m.proof` / `n.proof`) |
+| Subgroup & Tate kernel (`SubgroupSoundness.lean`) | Canonical `< p`, CM `[1-x]Q` G1 soundness & completeness, fused G2 subgroup, `tate_kernel_bls12_381_h1_inv`, `g1_nonzero_not_order3`, `tate_shift_cannot_land_on_order3`, `tate_kernel_g1_omission_soundness`, order-3 `(0, 2)` malleability | `witness_bls12_381.rs` non-subgroup `A`/`B`/`C`, `A+(0,2)`, `A=(0,2)` (both modes), non-canonical `>= p` raw bit injections | Standard BLS12-381 group/CM endomorphism axioms assumed by abstract `AddGroup` theorems |
+| Novakovic–Eagen & Torus (`NovakovicEagen.lean`) | `ne_general_soundness`, `ne_bls12_381_soundness`/`completeness`/`groth16_equivalence`, `ne_zero_c_forgery_blocked`, `line_rescaling_invariance`, `gt_decoupling_e_power`/`3e_power`, `torus_t2_factor_invariance`, `torus_t2_step_sound`, `symmetric_signed_window_exact`, `cube_injective_on_mu_r`, `order_two_trivial_in_mu_r` | `gt_table.rs` (`w=17`, `L=O`, degenerate VK, `>= 2^253`), `witness_bls12_381.rs` (`c=0`, `c+1`, `c*ω`, tampered steps), full `.v5c` PFHG `ckt-gobble` roundtrip | Classical Fermat/pairing bilinearity in `F_{p^{12}}^*` assumed by abstract `MulGroup` theorems; `Four-Russians` XOR table lowering |
+| Axiom gate (`AxiomCheck.lean`) | Compile-time `assertConstructiveAxioms` across all 81 theorems | Run automatically in `scripts/loop.sh check` | Lean kernel soundness |

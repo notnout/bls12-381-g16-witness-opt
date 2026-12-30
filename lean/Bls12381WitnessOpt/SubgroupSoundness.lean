@@ -154,9 +154,7 @@ theorem tate_kernel_order3_on_curve :
     (2 * 2) % BLS_P = (0 * 0 * 0 + 4) % BLS_P := by
   decide
 
-/-- The order-3 torsion point `T = (0, 2)` satisfies `y ≠ 0` (so `2T ≠ O`)
-    and `T ≠ -T`, while `3T = O` because the tangent at `(0, 2)` has slope `λ = 0`,
-    giving `2T = (0, -2) = -T`! -/
+/-- The tangent at `(0, 2)` has slope `λ = 0`, giving `2T = (0, -2) = -T`, hence `3T = O`. -/
 theorem tate_kernel_order3_double_eq_neg :
     let x := 0
     let y := 2
@@ -168,5 +166,72 @@ theorem tate_kernel_order3_double_eq_neg :
     -- Resulting y3 = lam*(x - x3) - y = -2 = p - 2, so 2T = -T, hence 3T = O!
     ((2 * y) % BLS_P ≠ 0) := by
   decide
+
+private theorem smul_add_right {G : Type} (grp : AddGroup G) (n : Nat) (a b : G) :
+    smul grp n (grp.add a b) = grp.add (smul grp n a) (smul grp n b) := by
+  induction n with
+  | zero =>
+    rw [smul_zero, smul_zero, smul_zero, grp.add_zero]
+  | succ n ih =>
+    rw [smul, smul, smul, ih]
+    calc grp.add (grp.add a b) (grp.add (smul grp n a) (smul grp n b))
+        = grp.add a (grp.add b (grp.add (smul grp n a) (smul grp n b))) := grp.add_assoc _ _ _
+      _ = grp.add a (grp.add (smul grp n a) (grp.add b (smul grp n b))) := by
+            rw [← grp.add_assoc b, grp.add_comm b (smul grp n a), grp.add_assoc]
+      _ = grp.add (grp.add a (smul grp n a)) (grp.add b (smul grp n b)) := (grp.add_assoc _ _ _).symm
+
+/-- `gcd(h1, r) = 1` witness packaged for `tate_kernel_g1_omission_soundness`. -/
+theorem tate_kernel_bls12_381_h1_inv :
+    ∃ a b : Nat, a * BLS_H1 = 1 + b * BLS_R :=
+  ⟨0x73eda753299d7d44e34f0b31458fbb21d07c8ff73bf14809ec0000020005fffb,
+   0x396c8c005555e154e7feaaaafffeaaa8,
+   Params.bezout_h1_r⟩
+
+/-- No nonzero element of `G1` has order 3 (since `gcd(3, r) = 1` via `Params.bezout_3_r`).
+    In particular, `(0, ±2)` cannot lie in `G1 \ {O}`, so `a.x ≠ 0` for all `A ∈ G1 \ {O}`. -/
+theorem g1_nonzero_not_order3 {G : Type} (grp : AddGroup G) (P : G)
+    (hG1 : smul grp BLS_R P = grp.zero)
+    (h3 : smul grp 3 P = grp.zero) :
+    P = grp.zero := by
+  let k3 : Nat := 0x4d491a377113a8daccd13ab0066be558e27e6d5755543d54aaaaaaaa00000001
+  have hbez : k3 * 3 = 1 + 2 * BLS_R := by
+    rw [Nat.mul_comm]
+    exact Params.bezout_3_r
+  calc P = smul grp 1 P := (smul_one grp P).symm
+    _ = grp.add (smul grp 1 P) (smul grp (2 * BLS_R) P) := by
+          rw [smul_mul, hG1, smul_fix_zero, grp.add_zero]
+    _ = smul grp (1 + 2 * BLS_R) P := (smul_add_left grp _ _ _).symm
+    _ = smul grp (k3 * 3) P := by rw [hbez]
+    _ = smul grp k3 (smul grp 3 P) := smul_mul grp _ _ _
+    _ = smul grp k3 grp.zero := by rw [h3]
+    _ = grp.zero := smul_fix_zero grp _
+
+/-- In Tate-kernel mode, shifting `A ∈ G1` by any `h1`-torsion point `T ∈ E(Fp)[h1]`
+    can land on an order-3 point `Q` (`(0, ±2)`) only if `A = O` (since `3 ∣ h1` and `gcd(h1, r) = 1`). -/
+theorem tate_shift_cannot_land_on_order3 {G : Type} (grp : AddGroup G) (A T Q : G)
+    (hA : smul grp BLS_R A = grp.zero)
+    (hT : smul grp BLS_H1 T = grp.zero)
+    (hQ3 : smul grp 3 Q = grp.zero)
+    (hsum : grp.add A T = Q) :
+    A = grp.zero := by
+  have hh1Q : smul grp BLS_H1 Q = grp.zero := by
+    have hsplit : BLS_H1 = (BLS_H1 / 3) * 3 := by
+      have hd := Nat.div_add_mod BLS_H1 3
+      rw [Params.bls_h1_div_3] at hd
+      omega
+    rw [hsplit, smul_mul, hQ3, smul_fix_zero]
+  have hh1A : smul grp BLS_H1 A = grp.zero := by
+    have h := congrArg (smul grp BLS_H1) hsum
+    rw [smul_add_right, hT, grp.add_zero, hh1Q] at h
+    exact h
+  obtain ⟨a, b, hbez⟩ := tate_kernel_bls12_381_h1_inv
+  calc A = smul grp 1 A := (smul_one grp A).symm
+    _ = grp.add (smul grp 1 A) (smul grp (b * BLS_R) A) := by
+          rw [smul_mul, hA, smul_fix_zero, grp.add_zero]
+    _ = smul grp (1 + b * BLS_R) A := (smul_add_left grp _ _ _).symm
+    _ = smul grp (a * BLS_H1) A := by rw [hbez]
+    _ = smul grp a (smul grp BLS_H1 A) := smul_mul grp _ _ _
+    _ = smul grp a grp.zero := by rw [hh1A]
+    _ = grp.zero := smul_fix_zero grp _
 
 end Bls12381WitnessOpt.SubgroupSoundness

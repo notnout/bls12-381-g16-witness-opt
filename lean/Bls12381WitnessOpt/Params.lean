@@ -378,6 +378,20 @@ theorem p6_sub_1_div_E : (BLS_P ^ 6 - 1) ∣ EXP_E := by
 theorem bls_h1_odd : BLS_H1 % 2 = 1 := by
   decide
 
+/-- The subgroup order `r` is odd, so `-1 ∉ μ_r`. -/
+theorem bls_r_odd : BLS_R % 2 = 1 := by
+  decide
+
+/-- `3 ∣ h1`, so the order-3 torsion points `(0, ±2)` lie in `E(Fp)[h1]`. -/
+theorem bls_h1_div_3 : BLS_H1 % 3 = 0 := by
+  decide
+
+/-- Explicit Bézout certificate proving `gcd(h1, r) = 1`. -/
+theorem bezout_h1_r :
+    0x73eda753299d7d44e34f0b31458fbb21d07c8ff73bf14809ec0000020005fffb * BLS_H1 =
+    1 + 0x396c8c005555e154e7feaaaafffeaaa8 * BLS_R := by
+  decide
+
 /-- `p ≡ 3 (mod 4)`, so for every nonzero `x ∈ Fq*`, exactly one of `+x^(-1)` or `-x^(-1)` is a square. -/
 theorem bls_p_mod_4 : BLS_P % 4 = 3 := by
   decide

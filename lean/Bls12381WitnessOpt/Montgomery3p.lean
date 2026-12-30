@@ -1,7 +1,7 @@
 import Bls12381WitnessOpt.Params
 
 /-!
-# Factored Causal `3p`-Montgomery Reduction, Witness Inversion & DFT-4 Identities
+# Factored Causal `3p`-Montgomery Reduction, Witness Inversion & Exact-`Z` Identities
 
 Zero-Mathlib, zero-`sorry`, zero-`native_decide`, constructive Lean 4 proofs
 (only `[propext, Quot.sound]`):
@@ -14,9 +14,8 @@ Zero-Mathlib, zero-`sorry`, zero-`native_decide`, constructive Lean 4 proofs
 5. `witness_inv_nonzero_mod` and `witness_inv_unique`: soundness and uniqueness
    of witness-checked modular inversion `(a * inv) % p = 1`.
 6. `montgomery_bijection`: `a ↦ (a * R) % p` is injective on `[0, p)` when `gcd(R, p) = 1`.
-7. `fq2_3square_id`: `(a + b)^2 - a^2 - b^2 = 2ab` (3-square `Fq2::square` exactness).
-8. `dft4_11pt_exact` & `dft4_8pt_exact`: exactness of 11-pt DFT-4 `Fq12` multiplication
-   and 8-pt DFT-4 monic sparse multiplication over any commutative ring (instantiated on `Int`).
+7. `fq2_3square_id` & `fq2_im_fits_763`: 3-square `Fq2::square` and 763-bit `im` wrap bound.
+8. `fq12_poly_w_rel` / `fq12_poly_v_rel` & coefficient bounds matching `exact_z.rs` / `exact_z_fq6.rs`.
 -/
 
 namespace Bls12381WitnessOpt.Montgomery3p
@@ -184,94 +183,6 @@ theorem fq2_3square_id (a b : Int) :
   rw [Int.add_mul, Int.mul_add, Int.mul_add, Int.mul_comm b a]
   omega
 
-/-- Gaussian integer pair `(re, im)` representing `re + im * u` with `u^2 = -1`. -/
-structure GaussInt where
-  re : Int
-  im : Int
-deriving Repr, DecidableEq
-
-namespace GaussInt
-
-def add (x y : GaussInt) : GaussInt := ⟨x.re + y.re, x.im + y.im⟩
-def sub (x y : GaussInt) : GaussInt := ⟨x.re - y.re, x.im - y.im⟩
-def neg (x : GaussInt) : GaussInt := ⟨-x.re, -x.im⟩
-def mul (x y : GaussInt) : GaussInt := ⟨x.re * y.re - x.im * y.im, x.re * y.im + x.im * y.re⟩
-def scale (k : Int) (x : GaussInt) : GaussInt := ⟨k * x.re, k * x.im⟩
-def u : GaussInt := ⟨0, 1⟩
-def negU : GaussInt := ⟨0, -1⟩
-def one : GaussInt := ⟨1, 0⟩
-def onePlusU : GaussInt := ⟨1, 1⟩
-def oneMinusU : GaussInt := ⟨1, -1⟩
-
-/-- Inverse 4-point DFT returning `[4*E0(z^4), 4*z*E1(z^4), 4*z^2*E2(z^4), 4*z^3*E3(z^4)]`. -/
-def idft4 (v0 v1 v2 v3 : GaussInt) : GaussInt × GaussInt × GaussInt × GaussInt :=
-  let s0 := add v0 v1
-  let d0 := sub v0 v1
-  let s1 := add v2 v3
-  let d1 := sub v2 v3
-  let md1 := mul negU d1
-  (add s0 s1, add d0 md1, sub s0 s1, sub d0 md1)
-
-/-- Algebraic exactness of `idft4` on ANY degree-≤ 3 decomposition `P(z) = e0 + z*e1 + z^2*e2 + z^3*e3`. -/
-theorem idft4_exact (e0 e1 e2 e3 : GaussInt) :
-    let v0 := add (add e0 e1) (add e2 e3)
-    let v1 := add (sub e0 e1) (sub e2 e3)
-    let v2 := add (sub e0 e2) (mul u (sub e1 e3))
-    let v3 := add (sub e0 e2) (mul negU (sub e1 e3))
-    idft4 v0 v1 v2 v3 = (scale 4 e0, scale 4 e1, scale 4 e2, scale 4 e3) := by
-  simp only [idft4, add, sub, mul, scale, u, negU]
-  refine Prod.ext ?_ (Prod.ext ?_ (Prod.ext ?_ ?_)) <;>
-    (cases e0; cases e1; cases e2; cases e3; dsimp; simp only [GaussInt.mk.injEq]; constructor <;> omega)
-
-/-- Exactness of the 8-point DFT-4 monic sparse linear recovery:
-    given `U0 = d0 + d4 + d8` and `X0 = d0 - 4*d4 + 16*d8` with known `d8`,
-    we recover `5 * d4 = U0 - X0 + 15 * d8` and `d0 = U0 - d4 - d8`. -/
-theorem dft4_8pt_e0_exact (d0 d4 d8 : Int) :
-    let u0 := d0 + d4 + d8
-    let x0 := d0 - 4 * d4 + 16 * d8
-    u0 - x0 + 15 * d8 = 5 * d4 ∧ u0 - d4 - d8 = d0 :=
-  And.intro (by omega) (by omega)
-
-/-- Exactness of the 11-point DFT-4 `E0` recovery from `(d0, U0 = E0(1), X0 = E0(-4))`. -/
-theorem dft4_11pt_e0_exact (d0 d4 d8 : Int) :
-    let u0 := d0 + d4 + d8
-    let x0 := d0 - 4 * d4 + 16 * d8
-    4 * (u0 - d0) + (x0 - d0) = 20 * d8 := by
-  omega
-
-/-- Exactness of the 11-point DFT-4 `E2` recovery from `(d10, U2 = E2(1), X2 = E2(-4))`. -/
-theorem dft4_11pt_e2_exact (d2 d6 d10 : Int) :
-    let u2 := d2 + d6 + d10
-    let x2 := d2 - 4 * d6 + 16 * d10
-    u2 - x2 + 15 * d10 = 5 * d6 := by
-  omega
-
-/-- Exactness of the 11-point DFT-4 `E3` recovery from `(U3 = E3(1), X3 = E3(-4))`. -/
-theorem dft4_11pt_e3_exact (d3 d7 : Int) :
-    let u3 := d3 + d7
-    let x3 := d3 - 4 * d7
-    u3 - x3 = 5 * d7 ∧ u3 - d7 = d3 :=
-  And.intro (by omega) (by omega)
-
-/-- Exactness of the 11-point DFT-4 `E1` recovery from `(U1 = E1(1), X1 = E1(-4), E1_16 = E1(16))`. -/
-theorem dft4_11pt_e1_exact (d1 d5 d9 : Int) :
-    let u1 := d1 + d5 + d9
-    let x1 := d1 - 4 * d5 + 16 * d9
-    let e16 := d1 + 16 * d5 + 256 * d9
-    (e16 - u1) - 3 * (u1 - x1) = 300 * d9 ∧ u1 - x1 + 15 * d9 = 5 * d5 :=
-  And.intro (by omega) (by omega)
-
-/-- Exactness of unscaling powers of `z = 1 + u`:
-    `1+u` has inverse `(1-u)/2`, `(1+u)^2 = 2u` has inverse `-u/2`,
-    and `(1+u)^3 = -2+2u` has inverse `(-1-u)/4`. -/
-theorem z_1plus_u_inverses :
-    mul onePlusU oneMinusU = ⟨2, 0⟩ ∧
-    mul (mul onePlusU onePlusU) negU = ⟨2, 0⟩ ∧
-    mul (mul (mul onePlusU onePlusU) onePlusU) ⟨-1, -1⟩ = ⟨4, 0⟩ := by
-  decide
-
-end GaussInt
-
 /-- Exact-`Z` monomial `Fq[w]` relation: since `w^6 = 1 + u` and `u^2 = -1`,
     `w^12 - 2w^6 + 2 = 0` over `Int`. -/
 theorem fq12_poly_w_rel (w u : Int) (hw : w ^ 6 = 1 + u) (hu : u * u = -1) :
@@ -315,6 +226,124 @@ theorem fq12_poly_w_reduce_tower_c0_c1
     rw [← Int.mul_assoc, Int.mul_comm c18 2]
   rw [hmul_c12, hmul_c18]
   omega
+
+/-- Exact-`Z` monomial `Fq[v]` relation: since `v^3 = 1 + u` and `u^2 = -1`,
+    `v^6 - 2v^3 + 2 = 0` over `Int`. -/
+theorem fq6_poly_v_rel (v u : Int) (hv : v ^ 3 = 1 + u) (hu : u * u = -1) :
+    v ^ 6 - 2 * v ^ 3 + 2 = 0 := by
+  have h6 : v ^ 6 = (v ^ 3) * (v ^ 3) := Int.pow_add v 3 3
+  rw [h6, hv]
+  have hsq : (1 + u) * (1 + u) = 1 + 2 * u + u * u := by
+    rw [Int.add_mul, Int.mul_add, Int.mul_add]
+    omega
+  rw [hsq, hu]
+  omega
+
+/-- Exact equivalence of the fused degree-10 reduction + tower conversion modulo
+    `v^6 - 2v^3 + 2` (with `v^3 = 1 + u`, `u^2 = -1`), matching `exact_z_fq6.rs`:
+    `c0 + c3 * v^3 + c6 * v^6 + c9 * v^9 = (c0 + c3 - 2*c9) + (c3 + 2*c6 + 2*c9) * u`. -/
+theorem fq6_poly_v_reduce_tower_c0_c1
+    (v u c0 c3 c6 c9 : Int)
+    (hv : v ^ 3 = 1 + u) (hu : u * u = -1) :
+    c0 + c3 * v ^ 3 + c6 * v ^ 6 + c9 * v ^ 9 =
+      (c0 + c3 - 2 * c9) + (c3 + 2 * c6 + 2 * c9) * u := by
+  have h6 : v ^ 6 = 2 * u := by
+    have hpow : v ^ 6 = (v ^ 3) * (v ^ 3) := Int.pow_add v 3 3
+    rw [hpow, hv]
+    have hsq : (1 + u) * (1 + u) = 1 + 2 * u + u * u := by
+      rw [Int.add_mul, Int.mul_add, Int.mul_add]
+      omega
+    rw [hsq, hu]
+    omega
+  have h9 : v ^ 9 = -2 + 2 * u := by
+    have hpow : v ^ 9 = (v ^ 6) * (v ^ 3) := Int.pow_add v 6 3
+    rw [hpow, h6, hv]
+    have hmul : (2 * u) * (1 + u) = 2 * u + 2 * (u * u) := by
+      rw [Int.mul_add, Int.mul_one, Int.mul_assoc]
+    rw [hmul, hu]
+    omega
+  rw [hv, h6, h9]
+  rw [Int.mul_add, Int.mul_one, Int.mul_add, Int.add_mul, Int.add_mul]
+  have hmul_c6 : c6 * (2 * u) = 2 * c6 * u := by
+    rw [← Int.mul_assoc, Int.mul_comm c6 2]
+  have hmul_c9 : c9 * (2 * u) = 2 * c9 * u := by
+    rw [← Int.mul_assoc, Int.mul_comm c9 2]
+  rw [hmul_c6, hmul_c9]
+  omega
+
+set_option exponentiation.threshold 1024 in
+/-- Exact-`Z` `Fq12` degree-22 coefficient bound: `12 * (p - 1)^2 < 2^765`. -/
+theorem exact_z_fq12_coeff_bound : 12 * (BLS_P - 1) ^ 2 < 2 ^ 765 := by
+  have hp_lin : 49 * (BLS_P - 1) < 40 * MONT_R := by
+    have hR : MONT_R = 2 ^ 190 * 2 ^ 191 := by
+      unfold MONT_R; rw [← Nat.pow_add]
+    rw [hR]; decide
+  have hsq_lin : 2401 * ((BLS_P - 1) * (BLS_P - 1)) < 1600 * (MONT_R * MONT_R) := by
+    have h1 : (49 * (BLS_P - 1)) * (49 * (BLS_P - 1)) < (40 * MONT_R) * (40 * MONT_R) := by
+      have ha : (49 * (BLS_P - 1)) * (49 * (BLS_P - 1)) < (40 * MONT_R) * (49 * (BLS_P - 1)) :=
+        Nat.mul_lt_mul_of_pos_right hp_lin (by
+          have hR : 0 < BLS_P - 1 := by decide
+          exact Nat.mul_pos (by decide) hR)
+      have hb : (40 * MONT_R) * (49 * (BLS_P - 1)) < (40 * MONT_R) * (40 * MONT_R) :=
+        Nat.mul_lt_mul_of_pos_left hp_lin (Nat.mul_pos (by decide) (Nat.two_pow_pos 381))
+      exact Nat.lt_trans ha hb
+    have hl : (49 * (BLS_P - 1)) * (49 * (BLS_P - 1)) = 2401 * ((BLS_P - 1) * (BLS_P - 1)) := by
+      rw [Nat.mul_assoc, Nat.mul_left_comm (BLS_P - 1) 49, ← Nat.mul_assoc]
+    have hr : (40 * MONT_R) * (40 * MONT_R) = 1600 * (MONT_R * MONT_R) := by
+      rw [Nat.mul_assoc, Nat.mul_left_comm MONT_R 40, ← Nat.mul_assoc]
+    rwa [hl, hr] at h1
+  have hbound : 12 * ((BLS_P - 1) * (BLS_P - 1)) < 8 * (MONT_R * MONT_R) := by
+    let P2 := (BLS_P - 1) * (BLS_P - 1)
+    let M2 := MONT_R * MONT_R
+    have hsq_l : 2401 * P2 < 1600 * M2 := hsq_lin
+    have hmul : 2401 * (12 * P2) < 2401 * (8 * M2) := by
+      calc 2401 * (12 * P2)
+          = 12 * (2401 * P2) := Nat.mul_left_comm 2401 12 P2
+        _ < 12 * (1600 * M2) := Nat.mul_lt_mul_of_pos_left hsq_l (by decide)
+        _ = (12 * 1600) * M2 := (Nat.mul_assoc 12 1600 M2).symm
+        _ ≤ (2401 * 8) * M2 := Nat.mul_le_mul_right M2 (by decide)
+        _ = 2401 * (8 * M2) := Nat.mul_assoc 2401 8 M2
+    cases Nat.lt_or_ge (12 * P2) (8 * M2) with
+    | inl hlt => exact hlt
+    | inr hge =>
+      exact False.elim (Nat.not_lt_of_ge (Nat.mul_le_mul_left 2401 hge) hmul)
+  have hpow : (2 : Nat) ^ 765 = 8 * (MONT_R * MONT_R) := by
+    unfold MONT_R
+    have hadd : (765 : Nat) = 3 + (381 + 381) := by decide
+    have h8 : (2 : Nat) ^ 3 = 8 := by decide
+    rw [hadd, Nat.pow_add, h8, Nat.pow_add]
+  have hsq : (BLS_P - 1) ^ 2 = (BLS_P - 1) * (BLS_P - 1) := by
+    rw [Nat.pow_succ, Nat.pow_one]
+  rw [hpow, hsq]
+  exact hbound
+
+/-- Exact-`Z` `Fq6` degree-10 signed coefficient bound: `6 * (p - 1)^2 < 2^765`
+    (fits in `C_BITS = 766` two's-complement bits `[-2^765, 2^765)`). -/
+theorem exact_z_fq6_coeff_bound : 6 * (BLS_P - 1) ^ 2 < 2 ^ 765 := by
+  have h := exact_z_fq12_coeff_bound
+  have hle : 6 * (BLS_P - 1) ^ 2 ≤ 12 * (BLS_P - 1) ^ 2 :=
+    Nat.mul_le_mul_right ((BLS_P - 1) ^ 2) (show 6 ≤ 12 by decide)
+  exact Nat.lt_of_le_of_lt hle h
+
+set_option exponentiation.threshold 1024 in
+/-- `Fq2` Karatsuba imaginary-part bound: `2 * (p - 1)^2 < 2^763`
+    (exact modular subtraction mod `2^763` in `fq2.rs::mul_unreduced`/`square_unreduced`). -/
+theorem fq2_im_fits_763 : 2 * (BLS_P - 1) ^ 2 < 2 ^ 763 := by
+  have h := exact_z_fq12_coeff_bound
+  have h4 : (2 : Nat) ^ 765 = 4 * 2 ^ 763 := by
+    have hadd : (765 : Nat) = 2 + 763 := by decide
+    have h2 : (2 : Nat) ^ 2 = 4 := by decide
+    rw [hadd, Nat.pow_add, h2]
+  have hle : 4 * (2 * (BLS_P - 1) ^ 2) ≤ 12 * (BLS_P - 1) ^ 2 := by
+    rw [← Nat.mul_assoc]
+    exact Nat.mul_le_mul_right ((BLS_P - 1) ^ 2) (show 4 * 2 ≤ 12 by decide)
+  have hmul : 4 * (2 * (BLS_P - 1) ^ 2) < 4 * 2 ^ 763 := by
+    rw [← h4]
+    exact Nat.lt_of_le_of_lt hle h
+  cases Nat.lt_or_ge (2 * (BLS_P - 1) ^ 2) (2 ^ 763) with
+  | inl hlt => exact hlt
+  | inr hge =>
+    exact False.elim (Nat.not_lt_of_ge (Nat.mul_le_mul_left 4 hge) hmul)
 
 /-- High-limb reduction preserves congruence mod `p` and enforces the `< p * R`
     input bound required by `reduce_causal_3p` (instantiated at `R = 2^381`). -/

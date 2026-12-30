@@ -313,4 +313,40 @@ theorem symmetric_signed_window_exact (v : Nat → Nat) (W0 W n : Nat) (hW0 : 0 
               (2 * (v n : Int) - ((2 ^ W : Int) - 1)) * (2 ^ (W0 + n * W - 1) : Int)) := by omega
       _ = unsignedWindowSum v W0 W n + (v n : Int) * (2 ^ (W0 + n * W) : Int) := by rw [ih, hstep]
 
+/-- Cubing is injective on `μ_r` (since `gcd(3, r) = 1` via `Params.bezout_3_r`).
+    Hence `f_ac^(3*E) = G_rhs^(3*E) ↔ f_ac^E = G_rhs^E`! -/
+theorem cube_injective_on_mu_r {G : Type} (grp : MulGroup G) (x y : G)
+    (hx : gpow grp BLS_R x = grp.one)
+    (hy : gpow grp BLS_R y = grp.one)
+    (h3 : gpow grp 3 x = gpow grp 3 y) :
+    x = y := by
+  let k3 : Nat := 0x4d491a377113a8daccd13ab0066be558e27e6d5755543d54aaaaaaaa00000001
+  have hbez : k3 * 3 = 1 + 2 * BLS_R := by
+    rw [Nat.mul_comm]
+    exact Params.bezout_3_r
+  have recover : ∀ z : G, gpow grp BLS_R z = grp.one → gpow grp k3 (gpow grp 3 z) = z := by
+    intro z hz
+    rw [← gpow_mul, hbez, gpow_add, gpow_one, gpow_mul, hz, gpow_one_base, grp.mul_one]
+  calc x = gpow grp k3 (gpow grp 3 x) := (recover x hx).symm
+    _ = gpow grp k3 (gpow grp 3 y) := by rw [h3]
+    _ = y := recover y hy
+
+/-- Since `r` is odd (`Params.bls_r_odd`), `μ_r` contains no element of order 2 (`-1 ∉ μ_r`).
+    Consequently, for `g = c0 + c1 * w ∈ μ_r`, `c1 = 0` iff `g = 1`! -/
+theorem order_two_trivial_in_mu_r {G : Type} (grp : MulGroup G) (g : G)
+    (hr : gpow grp BLS_R g = grp.one)
+    (h2 : gpow grp 2 g = grp.one) :
+    g = grp.one := by
+  have hsplit : BLS_R = 1 + (BLS_R / 2) * 2 := by
+    have hd := Nat.div_add_mod BLS_R 2
+    rw [Params.bls_r_odd] at hd
+    omega
+  calc g = grp.mul g grp.one := (grp.mul_one g).symm
+    _ = grp.mul (gpow grp 1 g) (gpow grp (BLS_R / 2) (gpow grp 2 g)) := by
+          rw [gpow_one, h2, gpow_one_base]
+    _ = gpow grp (1 + (BLS_R / 2) * 2) g := by
+          rw [gpow_add, gpow_mul]
+    _ = gpow grp BLS_R g := by rw [← hsplit]
+    _ = grp.one := hr
+
 end Bls12381WitnessOpt.NovakovicEagen

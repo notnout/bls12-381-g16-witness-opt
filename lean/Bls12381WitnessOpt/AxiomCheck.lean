@@ -36,6 +36,9 @@ run_cmd Toolkit.AxiomAudit.assertConstructiveAxioms [
   ``Bls12381WitnessOpt.Params.three_e_inv_r_spec,
   ``Bls12381WitnessOpt.Params.p6_sub_1_div_E,
   ``Bls12381WitnessOpt.Params.bls_h1_odd,
+  ``Bls12381WitnessOpt.Params.bls_r_odd,
+  ``Bls12381WitnessOpt.Params.bls_h1_div_3,
+  ``Bls12381WitnessOpt.Params.bezout_h1_r,
   ``Bls12381WitnessOpt.Params.bls_p_mod_4,
   -- Montgomery3p
   ``Bls12381WitnessOpt.Montgomery3p.mont3p_congruence,
@@ -53,15 +56,13 @@ run_cmd Toolkit.AxiomAudit.assertConstructiveAxioms [
   ``Bls12381WitnessOpt.Montgomery3p.witness_inv_unique,
   ``Bls12381WitnessOpt.Montgomery3p.montgomery_bijection,
   ``Bls12381WitnessOpt.Montgomery3p.fq2_3square_id,
-  ``Bls12381WitnessOpt.Montgomery3p.GaussInt.idft4_exact,
-  ``Bls12381WitnessOpt.Montgomery3p.GaussInt.dft4_8pt_e0_exact,
-  ``Bls12381WitnessOpt.Montgomery3p.GaussInt.dft4_11pt_e0_exact,
-  ``Bls12381WitnessOpt.Montgomery3p.GaussInt.dft4_11pt_e2_exact,
-  ``Bls12381WitnessOpt.Montgomery3p.GaussInt.dft4_11pt_e3_exact,
-  ``Bls12381WitnessOpt.Montgomery3p.GaussInt.dft4_11pt_e1_exact,
-  ``Bls12381WitnessOpt.Montgomery3p.GaussInt.z_1plus_u_inverses,
   ``Bls12381WitnessOpt.Montgomery3p.fq12_poly_w_rel,
   ``Bls12381WitnessOpt.Montgomery3p.fq12_poly_w_reduce_tower_c0_c1,
+  ``Bls12381WitnessOpt.Montgomery3p.fq6_poly_v_rel,
+  ``Bls12381WitnessOpt.Montgomery3p.fq6_poly_v_reduce_tower_c0_c1,
+  ``Bls12381WitnessOpt.Montgomery3p.exact_z_fq12_coeff_bound,
+  ``Bls12381WitnessOpt.Montgomery3p.exact_z_fq6_coeff_bound,
+  ``Bls12381WitnessOpt.Montgomery3p.fq2_im_fits_763,
   ``Bls12381WitnessOpt.Montgomery3p.hi_fold_mont_equiv,
   ``Bls12381WitnessOpt.Montgomery3p.odd_div_exact_mod2n_unique,
   -- AffineChord
@@ -82,6 +83,9 @@ run_cmd Toolkit.AxiomAudit.assertConstructiveAxioms [
   ``Bls12381WitnessOpt.SubgroupSoundness.tate_kernel_g1_omission_soundness,
   ``Bls12381WitnessOpt.SubgroupSoundness.tate_kernel_order3_on_curve,
   ``Bls12381WitnessOpt.SubgroupSoundness.tate_kernel_order3_double_eq_neg,
+  ``Bls12381WitnessOpt.SubgroupSoundness.tate_kernel_bls12_381_h1_inv,
+  ``Bls12381WitnessOpt.SubgroupSoundness.g1_nonzero_not_order3,
+  ``Bls12381WitnessOpt.SubgroupSoundness.tate_shift_cannot_land_on_order3,
   -- NovakovicEagen
   ``Bls12381WitnessOpt.NovakovicEagen.ne_general_soundness,
   ``Bls12381WitnessOpt.NovakovicEagen.ne_bls12_381_soundness,
@@ -93,5 +97,7 @@ run_cmd Toolkit.AxiomAudit.assertConstructiveAxioms [
   ``Bls12381WitnessOpt.NovakovicEagen.gt_decoupling_3e_power,
   ``Bls12381WitnessOpt.NovakovicEagen.torus_t2_factor_invariance,
   ``Bls12381WitnessOpt.NovakovicEagen.torus_t2_step_sound,
-  ``Bls12381WitnessOpt.NovakovicEagen.symmetric_signed_window_exact
+  ``Bls12381WitnessOpt.NovakovicEagen.symmetric_signed_window_exact,
+  ``Bls12381WitnessOpt.NovakovicEagen.cube_injective_on_mu_r,
+  ``Bls12381WitnessOpt.NovakovicEagen.order_two_trivial_in_mu_r
 ]
