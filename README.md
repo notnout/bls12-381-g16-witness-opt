@@ -51,8 +51,12 @@ The verifier splits cleanly into two layers inside an isolated clone of `alpenla
    - Since `p ≡ 3 (mod 4)` (`Params.lean::bls_p_mod_4`), for every `a.x != 0`, exactly one of `+a.x^(-1)` or `-a.x^(-1)` is a square `s^2`. Checking `s^2 * a.x == (neg_s ? -1 : +1)` soundly proves `a.x != 0` and `s != 0` (`AffineChord.lean::sqrt_inv_scaling_nonzero`) and eliminates **all 68** variable `a0` muls!
    - Since `h_1` is odd (`Params.lean::bls_h1_odd`), `#E(Fp)` is odd (zero 2-torsion points!), so `c.y != 0` ALWAYS on finite curve points, making `c.y * c_y_inv == 1` 100% complete.
    - `L3ScaledTables` (4 `w = 10` tables: `c_y_inv`, `c.x*c_y_inv`, `gamma_a*c_y_inv`, `gamma_a*c.x*c_y_inv`) + lazy 8-Mont `g2_double/add_witnessed_with_x2_unred` + `mul_scaled_l1_by_l3` + `mul_montgomery_l13` + fused `ψ(B) == -T` subgroup check drops `bls12-381-witness-miller-ne` from `591.36M` down to **`490,293,890` ANDs (`-101.07M` ANDs!)**, `peak_scratch_slots = 2.95M`, and `max_fanout = 823`!
-4. **CM $\mathbb{Z}[\omega]$ Witness-Checked G1 Subgroup Check (`A = [1 - x] Q_A`, `C = [1 - x] Q_C`):**
-   - Lazy 3-Mont `g1_double_witnessed` drops `bls12-381-witness-g1-subgroup` from `23.31M` down to **`22,362,049` ANDs** per point (`-1.89M` ANDs across `A` and `C`). Enabled by default (`WitnessVerifyConfig { check_g1_subgroup: true }`).
+4. **Modular Witness Layout (`bls12_381/witness/`):**
+   - `witness.rs`: affine types, canonical `< p` & on-curve checks, `check_fq_inverse`, `demux_one_hot`, shared gate helpers.
+   - `witness/curve_ops.rs`: witnessed affine G1/G2 doubling & addition and CM $\mathbb{Z}[\omega]$ `G1` subgroup check (`P == [1 - x] Q`; lazy 3-Mont `g1_double_witnessed` drops `bls12-381-witness-g1-subgroup` from `23.31M` down to **`22,362,049` ANDs** per point, `-1.89M` ANDs across `A` and `C`).
+   - `witness/miller.rs`: curve-scaled (`s^2 * a.x = ±1`) 2-pairing Miller loop taking `MillerLoopInputs` with factored `fold_scaled_line`.
+   - `witness/const_table.rs`: signed `w = 10` odd-multiple tables and `L3ScaledRow` evaluator.
+   - `witness/gt_table.rs`: fixed-base `G_T` exponentiation on the algebraic torus `T_2(Fq6)`.
 
 ## Threat Model & Variant Disclosure
 
@@ -86,7 +90,6 @@ All field elements are canonical little-endian Montgomery residues ($R = 2^{381}
 | `bls12-381-fq12-square` | 4,572 | 2,018,713 | 6,582,311 | 8,601,024 | — | 46,630 | 405 | `true` |
 | `bls12-381-witness-g1-subgroup` | 27,815 | 22,362,049 | 60,979,926 | 83,341,975 | — | 198,927 | 382 | `true` |
 | `bls12-381-witness-gt-exp` | 32,259 | 31,021,000 | 393,501,569 | 424,522,569 | 0.46 | 5,490,180 | 32,768 | `true` |
-| `bls12-381-witness-msm` (legacy benchmark) | 9,018 | 6,409,898 | 35,396,970 | 41,806,868 | — | 58,899 | 767 | `true` |
 | `bls12-381-witness-miller-ne` | 62,488 | 490,293,890 | 1,480,962,331 | 1,971,256,221 | 7.31 | 2,951,766 | 823 | `true` |
 | **`bls12-381-sp1-witness` (full sound)** | **146,596** | **567,172,591** | **1,999,555,663** | **2,566,728,254** | **8.45** | **8,836,927** | **32,768** | **`true`** |
 | **`bls12-381-sp1-witness-tate` (Tate-kernel)** | **92,494** | **522,448,491** | **1,877,595,811** | **2,400,044,302** | **7.79** | **8,446,733** | **32,768** | **`true`** |
