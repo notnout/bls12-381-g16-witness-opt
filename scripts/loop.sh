@@ -7,6 +7,14 @@ LEAN="$ROOT/lean"
 
 cmd="${1:-help}"
 
+run_cmd() {
+  if command -v ak-run >/dev/null 2>&1; then
+    ak-run -- "$@"
+  else
+    "$@"
+  fi
+}
+
 check_retired_symbols() {
   echo "==> Checking for retired BN254 symbols..."
   if grep -rniE --exclude-dir=.git --exclude-dir=target --include='*.rs' --include='Cargo.toml' \
@@ -22,19 +30,19 @@ run_check() {
   echo "==> cargo fmt --check..."
   (cd "$G16" && cargo fmt --check)
   echo "==> cargo clippy..."
-  (cd "$G16" && ak-run -- cargo clippy --no-deps --workspace --all-targets --all-features -- -D warnings -A clippy::chunks_exact_to_as_chunks)
+  (cd "$G16" && run_cmd cargo clippy --no-deps --workspace --all-targets --all-features -- -D warnings -A clippy::chunks_exact_to_as_chunks)
   echo "==> lean lake build..."
-  (cd "$LEAN" && ak-run -- lake build)
+  (cd "$LEAN" && run_cmd lake build)
 }
 
 run_test() {
   echo "==> cargo test --release --workspace..."
-  (cd "$G16" && ak-run -- cargo test --release --workspace)
+  (cd "$G16" && run_cmd cargo test --release --workspace)
 }
 
 run_micro() {
   echo "==> Building g16gen (--release)..."
-  (cd "$G16" && ak-run -- cargo build --release --bin g16gen)
+  (cd "$G16" && run_cmd cargo build --release --bin g16gen)
   local bin="$G16/target/release/g16gen"
   for target in \
     bls12-381-fq-mont-reduce \
@@ -52,7 +60,7 @@ run_micro() {
 
 run_sp1() {
   echo "==> Building g16gen (--release)..."
-  (cd "$G16" && ak-run -- cargo build --release --bin g16gen)
+  (cd "$G16" && run_cmd cargo build --release --bin g16gen)
   local bin="$G16/target/release/g16gen"
   echo "==> measure --counts-only bls12-381-sp1 --allow-fixtures"
   "$bin" measure --counts-only bls12-381-sp1 --allow-fixtures

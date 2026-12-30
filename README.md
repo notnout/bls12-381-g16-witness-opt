@@ -97,11 +97,12 @@ All field elements are canonical little-endian Montgomery residues ($R = 2^{381}
 ## Reproduction Commands
 
 ```sh
-# Full verification gate (retired symbols, fmt, clippy -D warnings, Lean 4 AxiomAudit,
-# workspace release tests incl. 15/15 witness_bls12_381, micro-gadgets, SP1 counts & exact)
-./scripts/loop.sh all
+# 1. Clone alpenlabs/g16 at 4619788 and apply patches/g16-witness-opt.patch
+# 2. Run the full verification gate (retired symbols, fmt, clippy -D warnings, Lean 4 AxiomAudit,
+#    workspace release tests incl. 16/16 witness_bls12_381, micro-gadgets, SP1 counts & exact)
+./scripts/setup_g16.sh && ./scripts/loop.sh all
 
-# Individual stages
+# Individual stages (after setup_g16.sh)
 ./scripts/loop.sh check
 ./scripts/loop.sh test
 ./scripts/loop.sh micro
