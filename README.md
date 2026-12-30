@@ -8,12 +8,11 @@ All gates are strictly `{XOR, AND}`, compatible with `g16gen`, `.v5a`/`.v5c`, an
 
 Measured with `g16gen measure` on the SP1 `odd-popcount/m.proof` fixture (PFHG size at 16 B/AND):
 
-| Implementation | Mode | AND Gates | PFHG Size | Emitted Gates | vs Baseline | vs `#183` |
-| :--- | :--- | ---: | ---: | ---: | ---: | ---: |
-| `alpenlabs/g16` (`4619788`) | Pure drop-in | 6,540,326,361 | 97.46 GiB | 27,553,164,541 | 1.00× | 0.28× |
-| `alpenlabs/g16#183` | Pure drop-in | ~1,839,000,000 | ~27.40 GiB | ~6,625,000,000 | 3.56× | 1.00× |
-| **Witness-assisted (full sound, default)** | Evaluator hints (18,325 B) | **567,172,591** | **8.45 GiB** | **2,566,728,254** | **11.53×** | **3.24×** |
-| **Witness-assisted (Tate-kernel variant)** | Evaluator hints (11,562 B) | **522,448,491** | **7.79 GiB** | **2,400,044,302** | **12.52×** | **3.52×** |
+| Implementation | Mode | AND Gates | PFHG Size | Emitted Gates | vs Baseline |
+| :--- | :--- | ---: | ---: | ---: | ---: |
+| `alpenlabs/g16` (`4619788`) | Pure drop-in | 6,540,326,361 | 97.46 GiB | 27,553,164,541 | 1.00× |
+| **Witness-assisted (full sound, default)** | Evaluator hints (18,325 B) | **567,172,591** | **8.45 GiB** | **2,566,728,254** | **11.53×** |
+| **Witness-assisted (Tate-kernel variant)** | Evaluator hints (11,562 B) | **522,448,491** | **7.79 GiB** | **2,400,044,302** | **12.52×** |
 
 ## Quickstart
 
@@ -47,7 +46,7 @@ Total primary inputs grow to `146,596` bits (`18,325` bytes) in full-sound mode 
 | Public input | 288 | 36.0 B | On-chain committed |
 | Uncompressed affine `(A, B, C)` + infinity flags | 3,051 | 381.4 B | On-chain committed |
 | **On-chain committed subtotal** | **3,339** | **417.4 B** | **0 extra on-chain bytes for hints** |
-| Evaluator-only advice (`c`, `s`/`neg_s`, `c_y_inv`, torus steps, G1 subgroup, G2 slopes) | 143,257 | 17,907.1 B | Untrusted OT extension (~2.29 MB one-time setup vs 19–89 GiB saved in garbled tables) |
+| Evaluator-only advice (`c`, `s`/`neg_s`, `c_y_inv`, torus steps, G1 subgroup, G2 slopes) | 143,257 | 17,907.1 B | Untrusted OT extension (~2.29 MB one-time setup vs 89 GiB saved vs baseline) |
 
 ## End-to-End `.v5a` / `.v5c` / `ckt-gobble` Benchmark
 

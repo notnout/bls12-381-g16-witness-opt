@@ -7,7 +7,6 @@ All measurements come from `g16gen measure` on `alpenlabs/g16` (`integration/bls
 | Revision / Configuration | Target | AND Gates | XOR Gates | Emitted Gates | PFHG GiB | `peak_scratch_slots` | `max_fanout` | `wire_ids_fit_v5a` | Lean Theorems | Notes |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | :---: | ---: | :--- |
 | Upstream baseline (`4619788`) | `bls12-381-sp1` | 6,540,326,361 | 21,012,838,180 | 27,553,164,541 | 97.46 | — | — | — | 0 | `integration/bls12-381` |
-| Drop-in PR `#183` | `bls12-381-sp1` | ~1,839,000,000 | — | ~6,625,000,000 | ~27.40 | — | — | — | 0 | Reported in PR `#183` |
 | Drop-in (DFT-4 `Fq12` + `3p`-Mont) | `bls12-381-sp1` | 2,533,060,367 | 7,048,293,800 | 9,581,354,167 | 37.75 | — | — | `true` | 59 | Pure drop-in, `--counts-only` |
 | Drop-in (exact-Z `Fq12` + tuned `mul` cutoffs) | `bls12-381-sp1` | 2,454,879,111 | 6,914,707,484 | 9,369,586,595 | 36.58 | — | — | `true` | 63 | 23-pt exact-Z, `--counts-only` |
 | Drop-in (+ `Fq2::mul_unreduced`) | `bls12-381-sp1` | 2,446,808,736 | 6,896,787,300 | 9,343,596,036 | 36.46 | — | — | `true` | 63 | `--counts-only` |
